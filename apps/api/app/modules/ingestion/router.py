@@ -230,10 +230,10 @@ def list_uploads(ctx: TenantContext = Depends(get_tenant_context)) -> dict:
 @router.get("/template")
 def download_pilot_template() -> FileResponse:
     """Download the 5-sheet Kompally Café Pilot Excel Workbook."""
-    candidates = [
-        Path("/app/pilot-kit/kompally_cafe_pilot_workbook.xlsx"),
-        Path(__file__).resolve().parents[5] / "pilot-kit" / "kompally_cafe_pilot_workbook.xlsx",
-    ]
+    candidates = [Path("/app/pilot-kit/kompally_cafe_pilot_workbook.xlsx")]
+    parents = Path(__file__).resolve().parents
+    if len(parents) > 5:
+        candidates.append(parents[5] / "pilot-kit" / "kompally_cafe_pilot_workbook.xlsx")
     for path in candidates:
         if path.exists():
             return FileResponse(
