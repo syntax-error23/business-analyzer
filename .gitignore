@@ -1,0 +1,25 @@
+# Dependencies & virtualenvs
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+node_modules/
+apps/web/.next/
+apps/web/out/
+
+# Environment & secrets
+.env
+.env.local
+apps/web/.env.local
+apps/api/.env
+
+# Local storage & uploads
+data/
+storage/
+*.log
+
+# OS / IDE
+.DS_Store
+.vscode/
+.idea/
