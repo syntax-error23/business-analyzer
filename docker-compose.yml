@@ -6,7 +6,7 @@ services:
       POSTGRES_USER: ${POSTGRES_SUPERUSER:-cafe_admin}
       POSTGRES_PASSWORD: ${POSTGRES_SUPERUSER_PASSWORD:-change_me_admin_password}
     ports:
-      - "5432:5432"
+      - "${POSTGRES_HOST_PORT:-5433}:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
       - ./infra/postgres/init-roles.sql:/docker-entrypoint-initdb.d/01-init-roles.sql:ro

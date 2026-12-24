@@ -26,12 +26,14 @@ DEMO_PASS = "PilotDemo123!"
 
 
 def _find_sample_workbook() -> Path | None:
-    for candidate in (
-        Path("/app/pilot-kit/sample_kompally_56d.xlsx"),
-        Path(__file__).resolve().parents[3] / "pilot-kit" / "sample_kompally_56d.xlsx",
-    ):
-        if candidate.exists():
-            return candidate
+    p = Path("/app/pilot-kit/sample_kompally_56d.xlsx")
+    if p.exists():
+        return p
+    parents = Path(__file__).resolve().parents
+    if len(parents) > 3:
+        local_p = parents[3] / "pilot-kit" / "sample_kompally_56d.xlsx"
+        if local_p.exists():
+            return local_p
     return None
 
 
