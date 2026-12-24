@@ -130,6 +130,10 @@ def compute_outlet_analytics(
     has_channels = len(known_channels) > 0
     has_costs = len(cost_snapshots) > 0
 
+    # Close totals belong to the entire outlet, never to a single channel.
+    outlet_wide = not channel_filter or channel_filter == "all"
+    order_dates = set(all_order_dates)
+
     # Index linked refunds by original_bill_id
     adj_by_bill: dict[str, list[OrderAdjustment]] = defaultdict(list)
     for adj in adjustments:
@@ -142,10 +146,12 @@ def compute_outlet_analytics(
         slice_ctrls = [c for c in daily_controls if d_start <= c.business_date <= d_end]
 
         # Tier 1 fallback when only DailyControlTotals exist
-        if not slice_orders and slice_ctrls:
+        if outlet_wide and not slice_orders and slice_ctrls and not any(
+            d_start <= d <= d_end for d in order_dates
+        ):
             net_paise = sum(c.net_sales_paise or 0 for c in slice_ctrls if c.open_status != "closed")
             bills = sum(c.fulfilled_bills or 0 for c in slice_ctrls if c.open_status != "closed")
-            has_cnt = any(c.fulfilled_bills is not None for c in slice_ctrls if c.open_status != "closed")
+            has_cnt = all(c.fulfilled_bills is not None for c in slice_ctrls if c.open_status != "closed")
             return {
                 "basis": "daily_summary_only",
                 "fulfilled_bills": bills if has_cnt else None,
@@ -241,14 +247,19 @@ def compute_outlet_analytics(
         data_tier = "tier_2"
     elif has_orders and has_bill_ids and not has_costs:
         data_tier = "tier_3"
-    elif has_orders and has_costs and outlet.monthly_fixed_expenses_paise and cost_cov >= 80.0:
+    elif (
+        outlet_wide and has_orders and has_costs and outlet.monthly_fixed_expenses_paise
+        and current_summary["covered_net_sales_paise"] > 0
+        and current_summary["covered_net_sales_paise"] == current_summary["net_sales_paise"]
+        and current_summary["refund_adjustments_paise"] == 0
+    ):
         data_tier = "tier_4b"
     elif has_orders and has_costs:
         data_tier = "tier_4"
     else:
         data_tier = "tier_0"
 
-    # Estimated Operating Profit strictly gated to Tier 4b (>=80% cost coverage + fixed expenses provided)
+    # Estimated Operating Profit strictly gated to Tier 4b (current period fully costed, outlet-wide only)
     est_operating_profit_paise: int | None = None
     if data_tier == "tier_4b" and outlet.monthly_fixed_expenses_paise is not None:
         prorated_fixed = int(round(outlet.monthly_fixed_expenses_paise * (window_days / 30.0)))
@@ -592,15 +603,17 @@ def compute_outlet_analytics(
     while cur <= period_end:
         ctrl = ctrl_by_date.get(cur)
         net_p = daily_net_by_date.get(cur, 0)
-        if net_p == 0 and ctrl and ctrl.net_sales_paise and not has_orders:
-            net_p = ctrl.net_sales_paise
+        bills = daily_bills_by_date.get(cur, 0) if has_bill_ids else None
+        if outlet_wide and cur not in order_dates and ctrl and ctrl.open_status != "closed" and not orders:
+            net_p = ctrl.net_sales_paise or 0
+            bills = ctrl.fulfilled_bills
         daily_series.append(
             {
                 "date": cur.isoformat(),
                 "weekday": cur.strftime("%a"),
                 "open_status": ctrl.open_status if ctrl else ("open" if net_p > 0 else "unknown"),
                 "net_sales_inr": paise_to_float(net_p),
-                "fulfilled_bills": daily_bills_by_date.get(cur, 0) if has_bill_ids else None,
+                "fulfilled_bills": bills,
                 "note": ctrl.notes if ctrl else "",
             }
         )

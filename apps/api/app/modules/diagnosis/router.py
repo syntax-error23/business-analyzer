@@ -80,7 +80,14 @@ def get_this_week_brief(ctx: TenantContext = Depends(get_tenant_context)) -> dic
         .limit(10)
     ).all()
     action_history = [_serialize_action(a) for a in history_rows]
-    previous_action = next((a for a in action_history if not primary or a["id"] != primary["id"]), None)
+    previous_action = next(
+        (
+            a for a in action_history
+            if a["slot"] == "primary" and a["status"] in ("started", "tried")
+            and (not primary or a["id"] != primary["id"])
+        ),
+        None,
+    )
 
     report = ctx.db.scalars(
         select(WeeklyReport)

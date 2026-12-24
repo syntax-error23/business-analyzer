@@ -2,114 +2,222 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { BarChart3, CalendarCheck2, LogOut, Upload } from "lucide-react";
+import { useState, useEffect, useRef } from "react";
+import {
+  ChartNoAxesCombined,
+  ChevronDown,
+  CloudUpload,
+  LayoutDashboard,
+  LogOut,
+  Store,
+  X,
+  RefreshCw,
+} from "lucide-react";
 import { apiFetch } from "@/lib/api";
 
-interface AppShellProps {
+const nav = [
+  { href: "/", label: "This week", icon: LayoutDashboard },
+  { href: "/sales-menu", label: "Sales & menu", icon: ChartNoAxesCombined },
+  { href: "/uploads", label: "Uploads", icon: CloudUpload },
+];
+
+export function Brand() {
+  return (
+    <span className="brand">
+      <svg width="39" height="39" viewBox="0 0 40 40" fill="none" aria-hidden="true">
+        <rect width="40" height="40" rx="13" fill="#195844" />
+        <path d="M8 18h21v3a10.5 10.5 0 0 1-21 0Z" fill="#fff9e8" />
+        <path
+          d="M28 19h2c6 0 4 8-3 7M13 14v-3m5 3V8m5 6V5"
+          stroke="#fff9e8"
+          strokeWidth="2.5"
+          strokeLinecap="round"
+        />
+      </svg>
+      Café Growth
+    </span>
+  );
+}
+
+export function Popover({
+  trigger,
+  children,
+  label,
+}: {
+  trigger: React.ReactNode;
+  children: React.ReactNode;
+  label: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const outside = (e: PointerEvent) => {
+      if (!box.current?.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener("pointerdown", outside);
+    return () => document.removeEventListener("pointerdown", outside);
+  }, [open]);
+  return (
+    <div
+      className="popover"
+      ref={box}
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false);
+      }}
+      onKeyDown={(e) => {
+        if (e.key === "Escape") {
+          setOpen(false);
+          box.current?.querySelector("button")?.focus();
+        }
+      }}
+    >
+      <button
+        className="pop-trigger"
+        aria-label={label}
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+      >
+        {trigger}
+      </button>
+      {open && (
+        <div className="drop-menu" onClick={() => setOpen(false)}>
+          {children}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function Dialog({
+  title,
+  onClose,
+  children,
+}: {
+  title: string;
+  onClose: () => void;
+  children: React.ReactNode;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const el = ref.current!;
+    el.showModal();
+    return () => el.close();
+  }, []);
+  return (
+    <dialog
+      className="sheet"
+      aria-label={title}
+      ref={ref}
+      onCancel={onClose}
+      onClick={(e) => {
+        if (e.target === ref.current) onClose();
+      }}
+    >
+      <div>
+        <div className="sheet-bar">
+          <strong>{title}</strong>
+          <button aria-label="Close" onClick={onClose}>
+            <X size={20} />
+          </button>
+        </div>
+        {children}
+      </div>
+    </dialog>
+  );
+}
+
+export function LoadError({ retry }: { retry: () => void }) {
+  return (
+    <div className="blank" role="alert">
+      <h1>Couldn’t load your café</h1>
+      <p>Check the connection to the café server and try again.</p>
+      <button className="button" onClick={retry}>
+        <RefreshCw size={16} />
+        Try again
+      </button>
+    </div>
+  );
+}
+
+export function AppShell({
+  outletName,
+  userEmail,
+  children,
+}: {
   outletName?: string;
   userEmail?: string;
   children: React.ReactNode;
-}
-
-const NAV_ITEMS = [
-  { href: "/", label: "This week", icon: CalendarCheck2 },
-  { href: "/sales-menu", label: "Sales & menu", icon: BarChart3 },
-  { href: "/uploads", label: "Uploads", icon: Upload },
-];
-
-export function AppShell({ outletName, userEmail, children }: AppShellProps) {
-  const pathname = usePathname();
-  const router = useRouter();
-
-  async function handleLogout() {
+}) {
+  const path = usePathname(),
+    router = useRouter();
+  const [error, setError] = useState(false);
+  async function signOut() {
     try {
       await apiFetch("/api/auth/logout", { method: "POST" });
-    } finally {
-      router.push("/login");
+      router.replace("/login");
+    } catch {
+      setError(true);
     }
   }
-
+  const [name, place] = outletName?.split(" — ") ?? [];
   return (
-    <div className="min-h-screen bg-[#F7F9FA] text-[#172C35] pb-20 md:pb-8">
-      {/* Top sticky context header */}
-      <header className="sticky top-0 z-30 border-b border-[#DCE5EA] bg-white/95 backdrop-blur">
-        <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-3">
-          <div className="min-w-0">
-            <div className="flex items-center gap-2">
-              <span className="inline-block h-2.5 w-2.5 rounded-full bg-[#00685D]" />
-              <span className="text-sm font-semibold tracking-tight text-[#172C35]">
-                Café Growth Analyser
-              </span>
-            </div>
-            {outletName && (
-              <p className="truncate text-xs text-[#4B606B]">{outletName}</p>
-            )}
-          </div>
-
-          {/* Desktop 3-destination navigation */}
-          <nav className="hidden items-center gap-1 md:flex" aria-label="Main navigation">
-            {NAV_ITEMS.map(({ href, label, icon: Icon }) => {
-              const active = pathname === href;
-              return (
-                <Link
-                  key={href}
-                  href={href}
-                  className={`flex items-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium transition-colors duration-150 ${
-                    active
-                      ? "bg-[#EAF3FA] text-[#172C35]"
-                      : "text-[#4B606B] hover:bg-[#F7F9FA] hover:text-[#172C35]"
-                  }`}
-                >
-                  <Icon className="h-4 w-4" />
-                  {label}
-                </Link>
-              );
-            })}
+    <>
+      <header className="topbar">
+        <div className="bound">
+          <Link href="/" aria-label="Café Growth home">
+            <Brand />
+          </Link>
+          <nav aria-label="Main">
+            {nav.map(({ href, label, icon: Icon }) => (
+              <Link key={href} href={href} aria-current={path === href ? "page" : undefined}>
+                <Icon size={18} />
+                {label}
+              </Link>
+            ))}
           </nav>
-
-          <div className="flex items-center gap-3">
-            {userEmail && (
-              <span className="hidden text-xs text-[#4B606B] lg:inline">{userEmail}</span>
-            )}
-            <button
-              onClick={handleLogout}
-              type="button"
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[#DCE5EA] px-2.5 py-1.5 text-xs font-medium text-[#4B606B] transition-colors hover:bg-[#F7F9FA] hover:text-[#172C35]"
-              title="Sign out"
+          {name ? (
+            <Popover
+              label="Café account"
+              trigger={
+                <span className="account">
+                  <span className="avatar">
+                    {name
+                      .split(/\s+/)
+                      .filter((w) => /\p{L}/u.test(w))
+                      .slice(0, 2)
+                      .map((w) => w[0])
+                      .join("")
+                      .toUpperCase()}
+                  </span>
+                  <span>
+                    {name}
+                    {place && <small>{place}</small>}
+                  </span>
+                  <ChevronDown size={16} />
+                </span>
+              }
             >
-              <LogOut className="h-3.5 w-3.5" />
-              <span>Sign out</span>
-            </button>
-          </div>
+              <strong>
+                <Store size={16} />
+                {outletName}
+              </strong>
+              <p>{userEmail}</p>
+              <Link href="/uploads#settings">Café settings</Link>
+              <button onClick={signOut}>
+                <LogOut size={16} />
+                Sign out
+              </button>
+            </Popover>
+          ) : (
+            <span />
+          )}
         </div>
       </header>
-
-      {/* Main readable surface */}
-      <main className="mx-auto max-w-5xl px-4 py-5">{children}</main>
-
-      {/* Mobile bottom 3-destination thumb bar */}
-      <nav
-        aria-label="Mobile navigation"
-        className="fixed inset-x-0 bottom-0 z-30 border-t border-[#DCE5EA] bg-white md:hidden"
-      >
-        <div className="grid grid-cols-3">
-          {NAV_ITEMS.map(({ href, label, icon: Icon }) => {
-            const active = pathname === href;
-            return (
-              <Link
-                key={href}
-                href={href}
-                className={`flex flex-col items-center justify-center gap-1 py-2.5 text-xs font-medium transition-colors ${
-                  active ? "text-[#00685D]" : "text-[#4B606B]"
-                }`}
-              >
-                <Icon className={`h-5 w-5 ${active ? "stroke-[2.2]" : "stroke-[1.75]"}`} />
-                <span>{label}</span>
-              </Link>
-            );
-          })}
-        </div>
-      </nav>
-    </div>
+      <main className="bound workspace">
+        {error && <p role="alert">Sign out failed. Please try again.</p>}
+        {children}
+      </main>
+    </>
   );
 }

@@ -96,8 +96,9 @@ def update_settings_endpoint(payload: OutletSettingsUpdate, ctx: TenantContext =
         ctx.outlet.operating_hours_json = payload.operating_hours_json
     if payload.channel_defaults_json is not None:
         ctx.outlet.channel_defaults_json = payload.channel_defaults_json
-    if payload.monthly_fixed_expenses_inr is not None:
-        ctx.outlet.monthly_fixed_expenses_paise = rupees_to_paise(payload.monthly_fixed_expenses_inr)
+    if "monthly_fixed_expenses_inr" in payload.model_fields_set:
+        amount = payload.monthly_fixed_expenses_inr
+        ctx.outlet.monthly_fixed_expenses_paise = rupees_to_paise(amount) if amount is not None else None
     if payload.raw_file_retention_days is not None:
         ctx.tenant.raw_file_retention_days = payload.raw_file_retention_days
     if payload.preferred_language is not None:

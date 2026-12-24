@@ -1,13 +1,39 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
+import { flushSync } from "react-dom";
 import { useRouter } from "next/navigation";
 import { Edit3, MessageSquarePlus, ShieldAlert } from "lucide-react";
 import { Bar, BarChart, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { AppShell } from "@/components/AppShell";
+import { AppShell, LoadError } from "@/components/AppShell";
 import { CostEditorModal } from "@/components/CostEditorModal";
 import { ApiError, apiFetch } from "@/lib/api";
 import { channelLabel, formatINR, formatShortDate } from "@/lib/format";
+
+// Animate only the affected rows. Resizing or a second filter can interrupt a sort.
+function animateMenu(update: () => void) {
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    update();
+    return;
+  }
+  const rows = () => Array.from(document.querySelectorAll(".menu-table tbody tr"));
+  const before = new Map(rows().map((row) => [row, row.getBoundingClientRect().top]));
+  flushSync(update);
+  const positions = rows().map((row) => ({ row, top: row.getBoundingClientRect().top }));
+  for (const { row, top } of positions) {
+    row.getAnimations().forEach((animation) => animation.cancel());
+    const from = before.get(row);
+    if (from === top || top > window.innerHeight || top < -200) continue;
+    const offset = from === undefined ? 8 : Math.max(-120, Math.min(120, from - top));
+    row.animate(
+      [
+        { transform: `translateY(${offset}px)`, opacity: from === undefined ? 0 : 0.55 },
+        { transform: "translateY(0)", opacity: 1 },
+      ],
+      { duration: 260, easing: "cubic-bezier(.22,.8,.26,1)" },
+    );
+  }
+}
 
 interface MenuMatrixItem {
   menu_item_id: string;
@@ -44,6 +70,8 @@ interface SalesMenuPayload {
   waterfall: {
     current: {
       gross_revenue_inr: number;
+      refund_adjustments_inr: number;
+      basis: string;
       discounts_inr: number;
       net_sales_inr: number;
       commissions_inr: number;
@@ -94,8 +122,14 @@ interface SalesMenuPayload {
 
 export default function SalesMenuPage() {
   const router = useRouter();
+  const latest = useRef(0);
+  const [error, setError] = useState(false);
+  const [feedbackError, setFeedbackError] = useState("");
+  const [search, setSearch] = useState("");
+  const [sort, setSort] = useState<"qty_sold" | "total_cm_inr" | "net_sales_inr">("net_sales_inr");
   const [data, setData] = useState<SalesMenuPayload | null>(null);
   const [userEmail, setUserEmail] = useState("");
+  const [loadedChannel, setLoadedChannel] = useState("all");
   const [channel, setChannel] = useState("all");
   const [categoryFilter, setCategoryFilter] = useState("All");
   const [editingItem, setEditingItem] = useState<MenuMatrixItem | null>(null);
@@ -105,14 +139,20 @@ export default function SalesMenuPage() {
   const [showFbForm, setShowFbForm] = useState(false);
 
   async function loadData(ch = channel) {
+    const id = ++latest.current;
+    setError(false);
     try {
       const [me, res] = await Promise.all([
         apiFetch<{ email: string }>("/api/auth/me"),
         apiFetch<SalesMenuPayload>(`/api/analytics/sales-menu?channel=${encodeURIComponent(ch)}`),
       ]);
+      if (id !== latest.current) return;
       setUserEmail(me.email);
+      setLoadedChannel(ch);
       setData(res);
     } catch (err) {
+      if (id !== latest.current) return;
+      setError(true);
       if (err instanceof ApiError && err.status === 401) {
         router.replace("/login");
       }
@@ -127,6 +167,7 @@ export default function SalesMenuPage() {
     e.preventDefault();
     if (!fbText.trim()) return;
     setFbSaving(true);
+    setFeedbackError("");
     try {
       await apiFetch("/api/feedback/import", {
         method: "POST",
@@ -144,11 +185,19 @@ export default function SalesMenuPage() {
       setFbText("");
       setShowFbForm(false);
       await loadData(channel);
+    } catch (e) {
+      setFeedbackError(e instanceof Error ? e.message : "Feedback could not be saved");
     } finally {
       setFbSaving(false);
     }
   }
 
+  if (error)
+    return (
+      <AppShell>
+        <LoadError retry={() => loadData()} />
+      </AppShell>
+    );
   if (!data) {
     return (
       <AppShell>
@@ -159,10 +208,15 @@ export default function SalesMenuPage() {
 
   const wf = data.waterfall?.current;
   const categories = ["All", ...Array.from(new Set(data.menu_matrix.map((m) => m.category)))];
-  const filteredMenu =
+  const filteredMenu = (
     categoryFilter === "All"
       ? data.menu_matrix
-      : data.menu_matrix.filter((m) => m.category === categoryFilter);
+      : data.menu_matrix.filter((m) => m.category === categoryFilter)
+  )
+    .filter((m) =>
+      (m.item_name + " " + m.size_variant).toLowerCase().includes(search.trim().toLowerCase()),
+    )
+    .sort((a, b) => (b[sort] ?? -Infinity) - (a[sort] ?? -Infinity));
 
   const badgeColors: Record<string, string> = {
     star: "bg-[#E6F4F1] text-[#00685D]",
@@ -178,10 +232,10 @@ export default function SalesMenuPage() {
         {/* Header & channel filter */}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h1 className="text-lg font-semibold text-[#172C35]">Sales, channels & menu profit</h1>
+            <h1 className="text-lg font-semibold text-[#172C35]">Sales & menu</h1>
             <p className="text-xs text-[#4B606B]">
               {data.period
-                ? `30-day menu & channel window: ${formatShortDate(data.period.menu_window_start)}–${formatShortDate(data.period.end)} · Tax basis: ${data.outlet.tax_basis}`
+                ? `Menu and channels · ${formatShortDate(data.period.menu_window_start)}–${formatShortDate(data.period.end)} · Tax basis: ${data.outlet.tax_basis}`
                 : "Upload sales data to populate analytics"}
             </p>
           </div>
@@ -190,12 +244,12 @@ export default function SalesMenuPage() {
               <button
                 key={ch}
                 type="button"
-                onClick={() => setChannel(ch)}
-                className={`rounded-lg px-3 py-1.5 font-medium transition-colors ${
-                  channel === ch
-                    ? "bg-[#172C35] text-white"
-                    : "border border-[#DCE5EA] bg-white text-[#4B606B] hover:text-[#172C35]"
-                }`}
+                onClick={() => {
+                  setChannel(ch);
+                  setCategoryFilter("All");
+                }}
+                aria-pressed={channel === ch}
+                className="filter"
               >
                 {channelLabel(ch)}
               </button>
@@ -203,269 +257,347 @@ export default function SalesMenuPage() {
           </div>
         </div>
 
-        {/* 5-Level Financial Waterfall */}
-        {wf && (
-          <section className="rounded-xl border border-[#DCE5EA] bg-white p-4">
-            <h2 className="text-sm font-semibold text-[#172C35]">
-              Current-week financial waterfall (ex-GST)
-            </h2>
-            <p className="mt-0.5 text-xs text-[#4B606B]">
-              Separates gross menu value, café discounts, delivery platform deductions, and direct item contribution.
-            </p>
-            <div className="mt-3 overflow-x-auto">
-              <table className="w-full text-left text-xs sm:text-sm">
-                <tbody className="divide-y divide-[#EAF0F3]">
-                  <tr>
-                    <td className="py-2 font-medium text-[#172C35]">1. Gross revenue (menu list value)</td>
-                    <td className="py-2 text-right font-semibold tabular-nums">{formatINR(wf.gross_revenue_inr)}</td>
-                  </tr>
-                  <tr>
-                    <td className="py-2 text-[#4B606B]">Less: Item & bill discounts</td>
-                    <td className="py-2 text-right tabular-nums text-[#854700]">-{formatINR(wf.discounts_inr)}</td>
-                  </tr>
-                  <tr className="bg-[#F7F9FA]">
-                    <td className="py-2 font-semibold text-[#172C35]">2. Net sales (ex-GST)</td>
-                    <td className="py-2 text-right font-semibold tabular-nums">{formatINR(wf.net_sales_inr)}</td>
-                  </tr>
-                  <tr>
-                    <td className="py-2 text-[#4B606B]">Less: Swiggy/Zomato commissions & fees</td>
-                    <td className="py-2 text-right tabular-nums text-[#854700]">-{formatINR(wf.commissions_inr)}</td>
-                  </tr>
-                  <tr className="bg-[#F7F9FA]">
-                    <td className="py-2 font-semibold text-[#172C35]">3. Realised revenue (after platform deductions)</td>
-                    <td className="py-2 text-right font-semibold tabular-nums">{formatINR(wf.realised_revenue_inr)}</td>
-                  </tr>
-                  <tr>
-                    <td className="py-2 text-[#4B606B]">
-                      Less: Direct ingredient & packaging cost ({wf.cost_coverage_pct}% of sales costed)
-                    </td>
-                    <td className="py-2 text-right tabular-nums text-[#4B606B]">
-                      {wf.cost_coverage_pct > 0 ? `-${formatINR(wf.covered_direct_cost_inr)}` : "Add costs"}
-                    </td>
-                  </tr>
-                  <tr className="bg-[#EAF3FA]">
-                    <td className="py-2.5 font-semibold text-[#172C35]">
-                      4. Covered direct contribution (before rent & payroll)
-                    </td>
-                    <td className="py-2.5 text-right font-bold tabular-nums text-[#00685D]">
-                      {wf.cost_coverage_pct > 0 ? formatINR(wf.covered_direct_contribution_inr) : "Unavailable"}
-                    </td>
-                  </tr>
-                  <tr>
-                    <td className="py-2 text-[#4B606B]">5. Estimated operating profit (requires ≥80% costed + fixed expenses)</td>
-                    <td className="py-2 text-right font-medium tabular-nums text-[#172C35]">
-                      {wf.estimated_operating_profit_inr !== null
-                        ? formatINR(wf.estimated_operating_profit_inr)
-                        : "Enter monthly fixed costs in Uploads"}
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-          </section>
-        )}
-
-        {/* Channel Economics Breakdown */}
-        {data.channels.length > 0 && (
-          <section className="rounded-xl border border-[#DCE5EA] bg-white p-4">
-            <h2 className="text-sm font-semibold text-[#172C35]">Channel economics (30 days)</h2>
-            <p className="mt-0.5 text-xs text-[#4B606B]">
-              Compare dine-in, takeaway, Swiggy and Zomato after discounts and platform deductions.
-            </p>
-
-            <div className="mt-4 h-52 w-full">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart
-                  data={data.channels.map((c) => ({
-                    name: channelLabel(c.channel),
-                    "Net sales": c.net_sales_inr,
-                    "Realised revenue": c.realised_revenue_inr,
-                    "Covered contribution": c.covered_contribution_inr,
-                  }))}
-                >
-                  <XAxis dataKey="name" tick={{ fontSize: 11, fill: "#4B606B" }} />
-                  <YAxis tickFormatter={(v) => `₹${Math.round(v / 1000)}k`} tick={{ fontSize: 11, fill: "#4B606B" }} width={46} />
-                  <Tooltip formatter={(val: number) => formatINR(val)} />
-                  <Legend wrapperStyle={{ fontSize: "11px" }} />
-                  <Bar dataKey="Net sales" fill="#94A3B8" radius={[3, 3, 0, 0]} />
-                  <Bar dataKey="Realised revenue" fill="#172C35" radius={[3, 3, 0, 0]} />
-                  <Bar dataKey="Covered contribution" fill="#00685D" radius={[3, 3, 0, 0]} />
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
-
-            <div className="mt-4 overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead className="border-b border-[#DCE5EA] bg-[#F7F9FA] text-[#4B606B]">
-                  <tr>
-                    <th className="px-2.5 py-2 font-medium">Channel</th>
-                    <th className="px-2.5 py-2 text-right font-medium">Bills</th>
-                    <th className="px-2.5 py-2 text-right font-medium">Disc %</th>
-                    <th className="px-2.5 py-2 text-right font-medium">Net sales</th>
-                    <th className="px-2.5 py-2 text-right font-medium">Platform fees</th>
-                    <th className="px-2.5 py-2 text-right font-medium">Realised</th>
-                    <th className="px-2.5 py-2 text-right font-medium">Margin %</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#EAF0F3] tabular-nums">
-                  {data.channels.map((c) => (
-                    <tr key={c.channel}>
-                      <td className="px-2.5 py-2 font-medium text-[#172C35]">{channelLabel(c.channel)}</td>
-                      <td className="px-2.5 py-2 text-right text-[#4B606B]">{c.fulfilled_bills ?? "—"}</td>
-                      <td className="px-2.5 py-2 text-right text-[#854700]">{c.discount_rate_pct}%</td>
-                      <td className="px-2.5 py-2 text-right">{formatINR(c.net_sales_inr)}</td>
-                      <td className="px-2.5 py-2 text-right text-[#4B606B]">
-                        {formatINR(c.commission_inr)}
-                        {c.commission_is_estimated ? "*" : ""}
-                      </td>
-                      <td className="px-2.5 py-2 text-right font-medium">{formatINR(c.realised_revenue_inr)}</td>
-                      <td className="px-2.5 py-2 text-right font-semibold text-[#00685D]">
-                        {c.contribution_margin_pct !== null ? `${c.contribution_margin_pct}%` : "—"}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-              <p className="mt-1.5 text-[11px] text-[#4B606B]">
-                * Estimated using outlet default commission % where per-order settlement fees were not included.
-              </p>
-            </div>
-          </section>
-        )}
-
-        {/* Menu Profitability Matrix + Inline Cost Entry */}
-        <section className="rounded-xl border border-[#DCE5EA] bg-white p-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h2 className="text-sm font-semibold text-[#172C35]">
-                Menu popularity vs contribution (30 days)
-              </h2>
-              <p className="text-xs text-[#4B606B]">
-                Compared within each category ({data.completeness.costed_items_count}/{data.completeness.total_active_items_count} items costed ·{" "}
-                {data.completeness.cost_coverage_pct}% of net sales). Tap any item to add or refine its direct cost.
-              </p>
-            </div>
-            <div className="flex flex-wrap gap-1 text-xs">
-              {categories.map((cat) => (
-                <button
-                  key={cat}
-                  type="button"
-                  onClick={() => setCategoryFilter(cat)}
-                  className={`rounded-md px-2.5 py-1 font-medium ${
-                    categoryFilter === cat ? "bg-[#EAF3FA] text-[#172C35]" : "text-[#4B606B] hover:bg-[#F7F9FA]"
-                  }`}
-                >
-                  {cat}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="mt-3 overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="border-b border-[#DCE5EA] bg-[#F7F9FA] text-[#4B606B]">
-                <tr>
-                  <th className="px-2.5 py-2 font-medium">Item</th>
-                  <th className="px-2.5 py-2 font-medium">Role</th>
-                  <th className="px-2.5 py-2 text-right font-medium">Units</th>
-                  <th className="px-2.5 py-2 text-right font-medium">Net sales</th>
-                  <th className="px-2.5 py-2 text-right font-medium">Unit profit</th>
-                  <th className="px-2.5 py-2 text-right font-medium">Total profit</th>
-                  <th className="px-2.5 py-2 text-right font-medium">Cost</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#EAF0F3] tabular-nums">
-                {filteredMenu.map((item) => (
-                  <tr key={item.menu_item_id} className="hover:bg-[#F7F9FA]">
-                    <td className="px-2.5 py-2.5">
-                      <p className="font-medium text-[#172C35]">{item.item_name}</p>
-                      <p className="text-[11px] text-[#4B606B]">
-                        {item.category} · {item.size_variant}
-                        {!item.cost_sensitivity_stable && item.is_costed && (
-                          <span className="ml-1.5 text-[#854700]">(sensitive to cost estimate)</span>
-                        )}
-                      </p>
-                    </td>
-                    <td className="px-2.5 py-2.5">
-                      <span
-                        className={`inline-block rounded-full px-2 py-0.5 text-[11px] font-medium ${
-                          badgeColors[item.quadrant] || "bg-gray-100"
-                        }`}
-                      >
-                        {item.owner_label}
-                      </span>
-                    </td>
-                    <td className="px-2.5 py-2.5 text-right">{item.qty_sold}</td>
-                    <td className="px-2.5 py-2.5 text-right">{formatINR(item.net_sales_inr)}</td>
-                    <td className="px-2.5 py-2.5 text-right font-medium">
-                      {item.unit_cm_inr !== null ? formatINR(item.unit_cm_inr) : "—"}
-                    </td>
-                    <td className="px-2.5 py-2.5 text-right font-semibold text-[#00685D]">
-                      {item.total_cm_inr !== null ? formatINR(item.total_cm_inr) : "—"}
-                    </td>
-                    <td className="px-2.5 py-2.5 text-right">
-                      <button
-                        type="button"
-                        onClick={() => setEditingItem(item)}
-                        className="inline-flex items-center gap-1 rounded border border-[#DCE5EA] bg-white px-2 py-1 text-[11px] font-medium text-[#00685D] hover:bg-[#EAF3FA]"
-                      >
-                        <Edit3 className="h-3 w-3" />
-                        {item.is_costed ? "Edit" : "Add cost"}
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </section>
-
-        {/* Open-Hour Demand Pattern */}
-        {data.hourly_demand.length > 0 && (
-          <section className="rounded-xl border border-[#DCE5EA] bg-white p-4">
-            <h2 className="text-sm font-semibold text-[#172C35]">
-              Average orders per open hour (Mon–Thu vs Sat–Sun)
-            </h2>
-            <p className="mt-0.5 text-xs text-[#4B606B]">
-              Divided strictly by days the café operated; fixed rent is never allocated per hour.
-            </p>
-            <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
-              {["Mon-Thu", "Sat-Sun"].map((grp) => {
-                const rows = data.hourly_demand.filter((h) => h.day_group === grp);
-                const maxOrders = Math.max(...rows.map((r) => r.avg_orders_per_open_hour), 1);
-                return (
-                  <div key={grp} className="rounded-lg border border-[#EAF0F3] p-3">
-                    <p className="mb-2 text-xs font-semibold text-[#172C35]">{grp}</p>
-                    <div className="space-y-1.5 text-xs">
-                      {rows.map((r) => (
-                        <div key={`${grp}-${r.hour}`} className="flex items-center gap-2 tabular-nums">
-                          <span className="w-11 text-[#4B606B]">{r.hour_label}</span>
-                          <div className="h-3 flex-1 overflow-hidden rounded bg-[#EAF3FA]">
-                            <div
-                              className="h-full rounded bg-[#00685D]"
-                              style={{ width: `${Math.round((r.avg_orders_per_open_hour / maxOrders) * 100)}%` }}
-                            />
-                          </div>
-                          <span className="w-14 text-right font-medium text-[#172C35]">
-                            {r.avg_orders_per_open_hour}/hr
-                          </span>
-                        </div>
-                      ))}
-                    </div>
+        {loadedChannel !== channel ? (
+          <div className="skeleton" aria-label="Loading channel" />
+        ) : (
+          <>
+            {!data.period && (
+              <div className="blank">
+                <h2>No sales to analyse yet</h2>
+                <a href="/uploads" className="button">
+                  Upload your first export
+                </a>
+              </div>
+            )}
+            <div className={data.channels.length ? "sales-split" : "single"}>
+              {wf && data.period && (
+                <section className="bg-white">
+                  <div className="row apart flex-wrap">
+                    <h2>This week’s sales</h2>
+                    <span className="text-sm">
+                      {formatShortDate(data.period.start)} – {formatShortDate(data.period.end)}
+                    </span>
                   </div>
-                );
-              })}
-            </div>
-          </section>
-        )}
+                  {wf.basis === "daily_summary_only" ? (
+                    <p>Net sales {formatINR(wf.net_sales_inr)} · Daily totals only</p>
+                  ) : !data.channels.length ? (
+                    <p className="empty">No itemised sales for this channel.</p>
+                  ) : (
+                    <>
+                      <table className="money w-full text-sm mt-3">
+                        <tbody className="divide-y divide-[#e8ede7]">
+                          {(
+                            [
+                              ["Gross sales", wf.gross_revenue_inr],
+                              ["Discounts", -wf.discounts_inr],
+                              ["Refunds", -wf.refund_adjustments_inr],
+                              ["Net sales", wf.net_sales_inr],
+                              ["Platform fees", -wf.commissions_inr],
+                              ["After platform fees", wf.realised_revenue_inr],
+                              [
+                                "Direct costs · " + wf.cost_coverage_pct + "% of sales covered",
+                                wf.cost_coverage_pct ? -wf.covered_direct_cost_inr : null,
+                              ],
+                              [
+                                "Contribution from costed items",
+                                wf.cost_coverage_pct ? wf.covered_direct_contribution_inr : null,
+                              ],
+                              ["Estimated operating profit", wf.estimated_operating_profit_inr],
+                            ] as const
+                          ).map(([label, value]) => (
+                            <tr key={label}>
+                              <td>{label}</td>
+                              <td className="text-right font-semibold tabular-nums">
+                                {value == null ? "—" : formatINR(value)}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                      {wf.estimated_operating_profit_inr == null && (
+                        <p className="text-xs mt-3 text-[#526159]">
+                          Operating estimates require all channels, full weekly cost coverage, fixed
+                          expenses and no unresolved refunds.
+                        </p>
+                      )}
+                    </>
+                  )}
+                </section>
+              )}
+              {/* Channel Economics Breakdown */}
+              {data.channels.length > 0 && (
+                <section className="rounded-xl border border-[#DCE5EA] bg-white p-4">
+                  <h2 className="text-sm font-semibold text-[#172C35]">Channel performance · 30 days</h2>
+                  <p className="mt-0.5 text-xs text-[#4B606B]">
+                    Sales before and after fees, alongside contribution from costed items.
+                  </p>
 
+                  <div className="mt-4 h-52 w-full channel-plot">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <BarChart
+                        data={data.channels.map((c) => ({
+                          name: channelLabel(c.channel),
+                          "Net sales": c.net_sales_inr,
+                          "Realised revenue": c.realised_revenue_inr,
+                          "Covered contribution": c.covered_contribution_inr,
+                        }))}
+                      >
+                        <XAxis dataKey="name" tick={{ fontSize: 11, fill: "#4B606B" }} />
+                        <YAxis
+                          tickFormatter={(v) => `₹${+(v / 1000).toFixed(1)}k`}
+                          tick={{ fontSize: 11, fill: "#4B606B" }}
+                          width={46}
+                        />
+                        <Tooltip formatter={(val: number) => formatINR(val)} />
+                        <Legend wrapperStyle={{ fontSize: "11px" }} />
+                        <Bar
+                          isAnimationActive={false}
+                          dataKey="Net sales"
+                          fill="#edb459"
+                          radius={[3, 3, 0, 0]}
+                        />
+                        <Bar
+                          isAnimationActive={false}
+                          dataKey="Realised revenue"
+                          fill="#8cbcb1"
+                          radius={[3, 3, 0, 0]}
+                        />
+                        <Bar
+                          isAnimationActive={false}
+                          dataKey="Covered contribution"
+                          fill="#24644f"
+                          radius={[3, 3, 0, 0]}
+                        />
+                      </BarChart>
+                    </ResponsiveContainer>
+                  </div>
+
+                  <div className="mt-4 overflow-x-auto channel-table">
+                    <table className="stack-table w-full text-left text-xs">
+                      <thead className="border-b border-[#DCE5EA] bg-[#F7F9FA] text-[#4B606B]">
+                        <tr>
+                          <th className="px-2.5 py-2 font-medium">Channel</th>
+                          <th className="px-2.5 py-2 text-right font-medium">Bills</th>
+                          <th className="px-2.5 py-2 text-right font-medium">Disc %</th>
+                          <th className="px-2.5 py-2 text-right font-medium">Net sales</th>
+                          <th className="px-2.5 py-2 text-right font-medium">Platform fees</th>
+                          <th className="px-2.5 py-2 text-right font-medium">Realised</th>
+                          <th className="px-2.5 py-2 text-right font-medium">Margin %</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[#EAF0F3] tabular-nums">
+                        {data.channels.map((c) => (
+                          <tr key={c.channel}>
+                            <td data-label="Channel" className="px-2.5 py-2 font-medium text-[#172C35]">
+                              {channelLabel(c.channel)}
+                            </td>
+                            <td data-label="Bills" className="px-2.5 py-2 text-right text-[#4B606B]">
+                              {c.fulfilled_bills ?? "—"}
+                            </td>
+                            <td data-label="Discount" className="px-2.5 py-2 text-right text-[#854700]">
+                              {c.discount_rate_pct}%
+                            </td>
+                            <td data-label="Net sales" className="px-2.5 py-2 text-right">
+                              {formatINR(c.net_sales_inr)}
+                            </td>
+                            <td data-label="Fees" className="px-2.5 py-2 text-right text-[#4B606B]">
+                              {formatINR(c.commission_inr)}
+                              {c.commission_is_estimated ? "*" : ""}
+                            </td>
+                            <td data-label="Realised" className="px-2.5 py-2 text-right font-medium">
+                              {formatINR(c.realised_revenue_inr)}
+                            </td>
+                            <td
+                              data-label="Margin"
+                              className="px-2.5 py-2 text-right font-semibold text-[#00685D]"
+                            >
+                              {c.contribution_margin_pct !== null
+                                ? `${c.contribution_margin_pct}%`
+                                : "—"}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                    <p className="mt-1.5 text-[11px] text-[#4B606B]">
+                      * Estimated using outlet default commission % where per-order settlement fees were
+                      not included.
+                    </p>
+                  </div>
+                </section>
+              )}
+            </div>
+            {/* Menu Profitability Matrix + Inline Cost Entry */}
+            <section className="rounded-xl border border-[#DCE5EA] bg-white p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 className="text-sm font-semibold text-[#172C35]">Menu performance · 30 days</h2>
+                  <p className="text-xs text-[#4B606B]">
+                    Compared within each category ({data.completeness.costed_items_count}/
+                    {data.completeness.total_active_items_count} items costed ·{" "}
+                    {data.completeness.cost_coverage_pct}% of net sales). Use the cost column to update
+                    an item.
+                  </p>
+                </div>
+                <div className="flex flex-wrap gap-1 text-xs">
+                  {categories.map((cat) => (
+                    <button
+                      key={cat}
+                      type="button"
+                      onClick={() => animateMenu(() => setCategoryFilter(cat))}
+                      className={`rounded-md px-2.5 py-1 font-medium ${
+                        categoryFilter === cat
+                          ? "bg-[#EAF3FA] text-[#172C35]"
+                          : "text-[#4B606B] hover:bg-[#F7F9FA]"
+                      }`}
+                    >
+                      {cat}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="row apart flex-wrap mt-4">
+                <input
+                  className="border rounded-lg px-3 w-full sm:w-auto text-sm"
+                  aria-label="Search menu"
+                  placeholder="Search menu items"
+                  type="search"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                />
+                <select
+                  className="border rounded-lg px-3 text-sm"
+                  aria-label="Sort menu"
+                  value={sort}
+                  onChange={(e) => {
+                    const next = e.target.value as typeof sort;
+                    animateMenu(() => setSort(next));
+                  }}
+                >
+                  <option value="net_sales_inr">Highest net sales</option>
+                  <option value="qty_sold">Most units sold</option>
+                  <option value="total_cm_inr">Highest contribution</option>
+                </select>
+              </div>
+              {!filteredMenu.length && <p className="empty">No items match the current filters.</p>}
+              <div className="mt-3 overflow-x-auto menu-table">
+                <table className="stack-table w-full text-left text-xs">
+                  <thead className="border-b border-[#DCE5EA] bg-[#F7F9FA] text-[#4B606B]">
+                    <tr>
+                      <th className="px-2.5 py-2 font-medium">Item</th>
+                      <th className="px-2.5 py-2 font-medium">Role</th>
+                      <th className="px-2.5 py-2 text-right font-medium">Units</th>
+                      <th className="px-2.5 py-2 text-right font-medium">Net sales</th>
+                      <th className="px-2.5 py-2 text-right font-medium">Unit contribution</th>
+                      <th className="px-2.5 py-2 text-right font-medium">Total contribution</th>
+                      <th className="px-2.5 py-2 text-right font-medium">Cost</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#EAF0F3] tabular-nums">
+                    {filteredMenu.map((item) => (
+                      <tr key={item.menu_item_id} className="hover:bg-[#F7F9FA]">
+                        <td data-label="Item" className="px-2.5 py-2.5">
+                          <p className="font-medium text-[#172C35]">{item.item_name}</p>
+                          <p className="text-[11px] text-[#4B606B]">
+                            {item.category} · {item.size_variant}
+                            {!item.cost_sensitivity_stable && item.is_costed && (
+                              <span className="ml-1.5 text-[#854700]">(sensitive to cost estimate)</span>
+                            )}
+                          </p>
+                        </td>
+                        <td data-label="Role" className="px-2.5 py-2.5">
+                          <span
+                            className={`inline-block rounded-full px-2 py-0.5 text-[11px] font-medium ${
+                              badgeColors[item.quadrant] || "bg-gray-100"
+                            }`}
+                          >
+                            {item.owner_label}
+                          </span>
+                        </td>
+                        <td data-label="Units" className="px-2.5 py-2.5 text-right">
+                          {item.qty_sold}
+                        </td>
+                        <td data-label="Net sales" className="px-2.5 py-2.5 text-right">
+                          {formatINR(item.net_sales_inr)}
+                        </td>
+                        <td data-label="Per unit" className="px-2.5 py-2.5 text-right font-medium">
+                          {item.unit_cm_inr !== null ? formatINR(item.unit_cm_inr) : "—"}
+                        </td>
+                        <td
+                          data-label="Contribution"
+                          className="px-2.5 py-2.5 text-right font-semibold text-[#00685D]"
+                        >
+                          {item.total_cm_inr !== null ? formatINR(item.total_cm_inr) : "—"}
+                        </td>
+                        <td data-label="Costs" className="px-2.5 py-2.5 text-right">
+                          <button
+                            type="button"
+                            onClick={() => setEditingItem(item)}
+                            className="inline-flex items-center gap-1 rounded border border-[#DCE5EA] bg-white px-2 py-1 text-[11px] font-medium text-[#00685D] hover:bg-[#EAF3FA]"
+                          >
+                            <Edit3 className="h-3 w-3" />
+                            {item.is_costed ? "Edit" : "Add cost"}
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+
+            {/* Open-Hour Demand Pattern */}
+            {data.hourly_demand.length > 0 && (
+              <section className="rounded-xl border border-[#DCE5EA] bg-white p-4">
+                <h2 className="text-sm font-semibold text-[#172C35]">Hourly demand</h2>
+                <p className="mt-0.5 text-xs text-[#4B606B]">
+                  Average orders by hour on days with recorded sales.
+                </p>
+                <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-3">
+                  {["Mon-Thu", "Fri", "Sat-Sun"].map((grp) => {
+                    const rows = data.hourly_demand.filter((h) => h.day_group === grp);
+                    const maxOrders = Math.max(
+                      ...data.hourly_demand.map((r) => r.avg_orders_per_open_hour),
+                      1,
+                    );
+                    return (
+                      <div key={grp} className="rounded-lg border border-[#EAF0F3] p-3">
+                        <p className="mb-2 text-xs font-semibold text-[#172C35]">{grp}</p>
+                        <div className="space-y-1.5 text-xs">
+                          {rows.map((r) => (
+                            <div
+                              key={`${grp}-${r.hour}`}
+                              className="flex items-center gap-2 tabular-nums"
+                            >
+                              <span className="w-11 text-[#4B606B]">{r.hour_label}</span>
+                              <div className="h-3 flex-1 overflow-hidden rounded bg-[#EAF3FA]">
+                                <div
+                                  className="h-full rounded bg-[#00685D]"
+                                  style={{
+                                    width: `${Math.round((r.avg_orders_per_open_hour / maxOrders) * 100)}%`,
+                                  }}
+                                />
+                              </div>
+                              <span className="w-14 text-right font-medium text-[#172C35]">
+                                {r.avg_orders_per_open_hour}/hr
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </section>
+            )}
+          </>
+        )}
         {/* Optional First-Party Customer Feedback */}
         <section className="rounded-xl border border-[#DCE5EA] bg-white p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h2 className="text-sm font-semibold text-[#172C35]">
-                First-party customer feedback (optional evidence)
-              </h2>
+              <h2 className="text-sm font-semibold text-[#172C35]">Café feedback · All channels</h2>
               <p className="text-xs text-[#4B606B]">
                 {data.feedback_summary.recent_responses} de-identified responses in last 60 days
                 {data.feedback_summary.avg_rating_recent
@@ -484,8 +616,12 @@ export default function SalesMenuPage() {
             </button>
           </div>
 
+          {feedbackError && <p role="alert">{feedbackError}</p>}
           {showFbForm && (
-            <form onSubmit={handleAddFeedback} className="mt-3 rounded-lg bg-[#F7F9FA] p-3 space-y-2 text-xs">
+            <form
+              onSubmit={handleAddFeedback}
+              className="mt-3 rounded-lg bg-[#F7F9FA] p-3 space-y-2 text-xs"
+            >
               <textarea
                 rows={2}
                 required
@@ -536,9 +672,7 @@ export default function SalesMenuPage() {
                     </p>
                   )}
                   {!asp.negative_quotes[0] && asp.positive_quotes[0] && (
-                    <p className="mt-1.5 text-[#00685D]">
-                      &ldquo;{asp.positive_quotes[0].quote}&rdquo;
-                    </p>
+                    <p className="mt-1.5 text-[#00685D]">&ldquo;{asp.positive_quotes[0].quote}&rdquo;</p>
                   )}
                 </div>
               ))}
@@ -550,6 +684,7 @@ export default function SalesMenuPage() {
       {editingItem && (
         <CostEditorModal
           item={editingItem}
+          initialChannel={channel}
           onClose={() => setEditingItem(null)}
           onSaved={() => loadData(channel)}
         />

@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from uuid import UUID
+from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
@@ -21,7 +22,7 @@ router = APIRouter(prefix="/api/menu", tags=["menu"])
 
 class CostUpsertRequest(BaseModel):
     channel: str = Field(default="all", pattern=r"^(all|dine_in|takeaway|swiggy|zomato|other_delivery)$")
-    effective_from: date = Field(default_factory=lambda: date(2026, 10, 1))
+    effective_from: date = Field(default_factory=lambda: datetime.now(ZoneInfo("Asia/Kolkata")).date())
     ingredient_cost_inr: float = Field(ge=0)
     packaging_cost_inr: float = Field(default=0.0, ge=0)
     other_variable_cost_inr: float = Field(default=0.0, ge=0)
@@ -141,6 +142,7 @@ def upsert_item_cost(
         elif snap.effective_from < payload.effective_from and (snap.effective_to is None or snap.effective_to >= payload.effective_from):
             snap.effective_to = payload.effective_from - timedelta(days=1)
 
+    next_start = min((s.effective_from for s in existing if s.effective_from > payload.effective_from), default=None)
     if same_date_snap:
         same_date_snap.ingredient_cost_paise = ing
         same_date_snap.packaging_cost_paise = pkg
@@ -156,7 +158,7 @@ def upsert_item_cost(
                 menu_item_id=item.id,
                 channel=payload.channel,
                 effective_from=payload.effective_from,
-                effective_to=None,
+                effective_to=next_start - timedelta(days=1) if next_start else None,
                 ingredient_cost_paise=ing,
                 packaging_cost_paise=pkg,
                 other_variable_cost_paise=other,
