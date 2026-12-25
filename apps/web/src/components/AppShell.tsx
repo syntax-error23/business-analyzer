@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useState, useEffect, useRef } from "react";
+import { motion, AnimatePresence, MotionConfig, useReducedMotion } from "motion/react";
+import { useState, useEffect, useRef, createContext, useContext } from "react";
 import {
   ChartNoAxesCombined,
   ChevronDown,
@@ -80,11 +81,20 @@ export function Popover({
       >
         {trigger}
       </button>
-      {open && (
-        <div className="drop-menu" onClick={() => setOpen(false)}>
-          {children}
-        </div>
-      )}
+      <AnimatePresence>
+        {open && (
+          <motion.div
+            className="drop-menu"
+            initial={{ opacity: 0, y: -6, scale: 0.98 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -5, transition: { duration: 0.14 } }}
+            transition={{ duration: 0.23, ease: "easeOut" }}
+            onClick={() => setOpen(false)}
+          >
+            {children}
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }
@@ -99,6 +109,20 @@ export function Dialog({
   children: React.ReactNode;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const reduced = useReducedMotion();
+  function dismiss() {
+    const el = ref.current;
+    if (!el || reduced) return onClose();
+    if (el.hasAttribute("data-closing")) return;
+    el.setAttribute("data-closing", "");
+    el.animate([{ transform: "translateX(0)" }, { transform: "translateX(100%)" }], {
+      duration: 255,
+      easing: "cubic-bezier(.5,0,.45,1)",
+      fill: "forwards",
+    }).onfinish = () => {
+      if (el.open) onClose();
+    };
+  }
   useEffect(() => {
     const el = ref.current!;
     el.showModal();
@@ -109,15 +133,18 @@ export function Dialog({
       className="sheet"
       aria-label={title}
       ref={ref}
-      onCancel={onClose}
+      onCancel={(e) => {
+        e.preventDefault();
+        dismiss();
+      }}
       onClick={(e) => {
-        if (e.target === ref.current) onClose();
+        if (e.target === ref.current) dismiss();
       }}
     >
       <div>
         <div className="sheet-bar">
           <strong>{title}</strong>
-          <button aria-label="Close" onClick={onClose}>
+          <button aria-label="Close" onClick={dismiss}>
             <X size={20} />
           </button>
         </div>
@@ -140,15 +167,11 @@ export function LoadError({ retry }: { retry: () => void }) {
   );
 }
 
-export function AppShell({
-  outletName,
-  userEmail,
-  children,
-}: {
-  outletName?: string;
-  userEmail?: string;
-  children: React.ReactNode;
-}) {
+type Account = { outletName?: string; userEmail?: string };
+const AccountContext = createContext<(a: Account) => void>(() => {});
+export function Frame({ children }: { children: React.ReactNode }) {
+  const [{ outletName, userEmail }, setAccount] = useState<Account>({});
+  const [hover, setHover] = useState<string | null>(null);
   const path = usePathname(),
     router = useRouter();
   const [error, setError] = useState(false);
@@ -160,64 +183,93 @@ export function AppShell({
       setError(true);
     }
   }
+  useEffect(() => {
+    setHover(null);
+    setError(false);
+    if (path === "/login") setAccount({});
+  }, [path]);
   const [name, place] = outletName?.split(" — ") ?? [];
   return (
-    <>
-      <header className="topbar">
-        <div className="bound">
-          <Link href="/" aria-label="Café Growth home">
-            <Brand />
-          </Link>
-          <nav aria-label="Main">
-            {nav.map(({ href, label, icon: Icon }) => (
-              <Link key={href} href={href} aria-current={path === href ? "page" : undefined}>
-                <Icon size={18} />
-                {label}
+    <MotionConfig reducedMotion="user">
+      <AccountContext.Provider value={setAccount}>
+        {path !== "/login" && (
+          <header className="topbar">
+            <div className="bound">
+              <Link href="/" aria-label="Café Growth home">
+                <Brand />
               </Link>
-            ))}
-          </nav>
-          {name ? (
-            <Popover
-              label="Café account"
-              trigger={
-                <span className="account">
-                  <span className="avatar">
-                    {name
-                      .split(/\s+/)
-                      .filter((w) => /\p{L}/u.test(w))
-                      .slice(0, 2)
-                      .map((w) => w[0])
-                      .join("")
-                      .toUpperCase()}
-                  </span>
-                  <span>
-                    {name}
-                    {place && <small>{place}</small>}
-                  </span>
-                  <ChevronDown size={16} />
-                </span>
-              }
-            >
-              <strong>
-                <Store size={16} />
-                {outletName}
-              </strong>
-              <p>{userEmail}</p>
-              <Link href="/uploads#settings">Café settings</Link>
-              <button onClick={signOut}>
-                <LogOut size={16} />
-                Sign out
-              </button>
-            </Popover>
-          ) : (
-            <span />
-          )}
-        </div>
-      </header>
-      <main className="bound workspace">
+              <nav aria-label="Main" onMouseLeave={() => setHover(null)} onBlur={() => setHover(null)}>
+                {nav.map(({ href, label, icon: Icon }) => (
+                  <Link
+                    key={href}
+                    href={href}
+                    onMouseEnter={() => setHover(href)}
+                    onFocus={() => setHover(href)}
+                    onClick={() => setHover(null)}
+                    aria-current={path === href ? "page" : undefined}
+                  >
+                    <Icon size={18} />
+                    {label}
+                    {(hover ?? path) === href && (
+                      <motion.span
+                        className="underline-track"
+                        layoutId="navigation"
+                        transition={{ type: "spring", stiffness: 420, damping: 36 }}
+                      />
+                    )}
+                  </Link>
+                ))}
+              </nav>
+              {name ? (
+                <Popover
+                  label="Café account"
+                  trigger={
+                    <span className="account">
+                      <span className="avatar">
+                        {name
+                          .split(/\s+/)
+                          .filter((w) => /\p{L}/u.test(w))
+                          .slice(0, 2)
+                          .map((w) => w[0])
+                          .join("")
+                          .toUpperCase()}
+                      </span>
+                      <span>
+                        {name}
+                        {place && <small>{place}</small>}
+                      </span>
+                      <ChevronDown size={16} />
+                    </span>
+                  }
+                >
+                  <strong>
+                    <Store size={16} />
+                    {outletName}
+                  </strong>
+                  <p>{userEmail}</p>
+                  <Link href="/uploads#settings">Café settings</Link>
+                  <button onClick={signOut}>
+                    <LogOut size={16} />
+                    Sign out
+                  </button>
+                </Popover>
+              ) : (
+                <span />
+              )}
+            </div>
+          </header>
+        )}
         {error && <p role="alert">Sign out failed. Please try again.</p>}
         {children}
-      </main>
-    </>
+      </AccountContext.Provider>
+    </MotionConfig>
   );
+}
+
+export function AppShell({ outletName, userEmail, children }: Account & { children: React.ReactNode }) {
+  const setAccount = useContext(AccountContext);
+  useEffect(() => {
+    if (outletName) setAccount({ outletName, userEmail });
+  }, [outletName, userEmail, setAccount]);
+  return <main className="bound workspace">{children}</main>;
 }

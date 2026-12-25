@@ -15,8 +15,9 @@ import {
   FileText,
 } from "lucide-react";
 import { AppShell, LoadError, Popover } from "@/components/AppShell";
-import { ActionDetails, ActionItem, Focus } from "@/components/PrimaryActionCard";
-import { Trend, Mix, Highlights, Snapshot } from "@/components/WeeklyCharts";
+import { ActionDetails, ActionItem, Focus } from "@/components/WeeklyFocus";
+import { Trend } from "@/components/Trend";
+import { Mix, Highlights, Snapshot } from "@/components/WeeklyCharts";
 import { ApiError, apiFetch, getApiUrl } from "@/lib/api";
 import { formatINR, formatShortDate } from "@/lib/format";
 
@@ -121,14 +122,23 @@ export default function Week() {
         </div>
       ) : (
         <div className="overview">
-          <div className="page-head">
-            <h1>Weekly overview</h1>
-            <div className="row tools">
+          {previous && ["started", "tried"].includes(previous.status) && (
+            <button className="followup" onClick={() => setDetail(previous)}>
+              Review previous test · {previous.headline}
+              <ChevronRight size={16} />
+            </button>
+          )}
+          <Focus
+            action={data.primary_action}
+            onOpen={() => setDetail(data.primary_action)}
+            date={
               <span className="row date">
                 <CalendarDays size={17} />
                 {formatShortDate(snap.period_start)} – {formatShortDate(snap.period_end)}{" "}
                 {snap.period_end.slice(0, 4)}
               </span>
+            }
+            report={
               <Popover
                 label="Report options"
                 trigger={
@@ -162,21 +172,14 @@ export default function Week() {
                   {busy ? "Refreshing…" : "Refresh brief"}
                 </button>
               </Popover>
-            </div>
-          </div>
-          {previous && ["started", "tried"].includes(previous.status) && (
-            <button className="followup" onClick={() => setDetail(previous)}>
-              Review previous test · {previous.headline}
-              <ChevronRight size={16} />
-            </button>
-          )}
-          <Focus action={data.primary_action} onOpen={() => setDetail(data.primary_action)} />
+            }
+          />
           <Highlights snap={snap} />
           <div className="chart-grid">
             <Trend days={snap.daily_series} />
             <Mix channels={snap.channels} />
           </div>
-          <div className="panel more">
+          <div className="more">
             <div className="row apart">
               <h2>Weekly insights</h2>
               <Link href="/sales-menu" className="row">

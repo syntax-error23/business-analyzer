@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { ArrowRight, Sparkles, Check, CalendarDays } from "lucide-react";
+import { ArrowRight, Check, CalendarDays } from "lucide-react";
 import { formatINR, formatShortDate } from "@/lib/format";
 import { Dialog } from "./AppShell";
 import { Storefront } from "./Storefront";
@@ -127,25 +127,39 @@ export function ActionDetails({ action: a, onUpdate, onClose }: Props & { onClos
     </Dialog>
   );
 }
-export function Focus({ action, onOpen }: { action: ActionItem | null; onOpen: () => void }) {
+export function Focus({
+  action,
+  onOpen,
+  date,
+  report,
+}: {
+  action: ActionItem | null;
+  onOpen: () => void;
+  date: React.ReactNode;
+  report: React.ReactNode;
+}) {
   return (
-    <section className="focus-panel">
-      <div>
-        <strong className="row">
-          <Sparkles size={17} /> Weekly focus{" "}
-          {action && action.status !== "pending" && <span> · {statuses[action.status]}</span>}
-        </strong>
-        <h2>{action?.headline ?? "Keep an eye on this week’s results"}</h2>
+    <section className="weekly-focus">
+      <div className="story">
+        <div className="row dateline">
+          <strong>Weekly brief</strong>
+          {date}
+        </div>
+        <h1>{action?.headline ?? "Keep an eye on this week’s results"}</h1>
         <p>
           {action?.what_happened ??
             "No new action stood out in this week’s figures. Review your sales and check any tests in progress."}
         </p>
-        {action && (
-          <button className="button" onClick={onOpen}>
-            {action.status === "pending" ? "View action plan" : "Review action"}
-            <ArrowRight size={17} />
-          </button>
-        )}
+        <div className="row tools">
+          {action && (
+            <button className="button" onClick={onOpen}>
+              {action.status === "pending" ? "View action plan" : "Review action"}
+              <ArrowRight size={17} />
+            </button>
+          )}
+          {report}
+          {action && action.status !== "pending" && <small>{statuses[action.status]}</small>}
+        </div>
       </div>
       <Storefront />
     </section>

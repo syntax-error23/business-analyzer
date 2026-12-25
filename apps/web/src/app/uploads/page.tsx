@@ -274,14 +274,14 @@ export default function UploadsPage() {
             Download template
           </a>
         </div>
-        <section className="bg-white">
+        <section className="ledger">
           <h2>Import sales data</h2>
           <p className="text-sm mt-1 text-[#536259]">
             Choose a billing export or the café workbook. Remove customer and payment details first.
           </p>
           <label
             className={
-              "drop-zone mt-4 flex cursor-pointer flex-col items-center gap-2 border-2 border-dashed " +
+              "drop-zone mt-4 flex cursor-pointer flex-col items-center gap-2 border-y border-dashed " +
               (dragging ? "dragging" : "")
             }
             onDragOver={(e) => {
@@ -325,7 +325,7 @@ export default function UploadsPage() {
 
           {/* Step 2: Interactive Preview & Confirmation */}
           {preview && (
-            <div className="mt-4 space-y-3 rounded-xl border border-[#DCE5EA] bg-[#F7F9FA] p-4 text-xs">
+            <div className="mt-4 space-y-3 border-t border-[#ccd6cb] py-4 text-xs">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="font-semibold text-[#172C35]">
                   Preview: {preview.filename} ({preview.row_count_estimate} rows · {preview.source_type})
@@ -435,7 +435,7 @@ export default function UploadsPage() {
 
         {/* Daily Reconciliation Bridge */}
         {reconDays.length > 0 && (
-          <section className="bg-white">
+          <section className="ledger">
             <details>
               <summary className="font-semibold text-lg">Daily close totals · Latest 14 days</summary>
               <p className="mt-0.5 text-xs text-[#4B606B]">
@@ -444,7 +444,7 @@ export default function UploadsPage() {
               </p>
               <div className="mt-3 overflow-x-auto">
                 <table className="stack-table w-full text-left text-xs tabular-nums">
-                  <thead className="border-b border-[#DCE5EA] bg-[#F7F9FA] text-[#4B606B]">
+                  <thead className="border-b border-[#DCE5EA] text-[#4B606B]">
                     <tr>
                       <th className="px-2.5 py-2 font-medium">Date</th>
                       <th className="px-2.5 py-2 font-medium">Status</th>
@@ -491,7 +491,7 @@ export default function UploadsPage() {
 
         {/* Upload History */}
         {history && history.uploads.length > 0 && (
-          <section className="rounded-xl border border-[#DCE5EA] bg-white p-4">
+          <section className="ledger">
             <h2 className="text-sm font-semibold text-[#172C35]">Upload history</h2>
             <div className="mt-2 divide-y divide-[#EAF0F3] text-xs">
               {history.uploads.map((u) => (
@@ -517,7 +517,7 @@ export default function UploadsPage() {
 
         {/* Outlet Assumptions, Privacy & Data Deletion */}
         {settings && (
-          <section id="settings" className="bg-white">
+          <section id="settings" className="ledger">
             <h2 className="text-sm font-semibold text-[#172C35]">
               Outlet defaults, privacy & retention
             </h2>
@@ -580,7 +580,7 @@ export default function UploadsPage() {
                 </div>
               </div>
 
-              <label className="flex items-start gap-2 rounded-lg bg-[#F7F9FA] p-3 text-xs text-[#4B606B]">
+              <label className="flex items-start gap-2 py-3 text-xs text-[#4B606B]">
                 <input
                   type="checkbox"
                   checked={aiConsent}
