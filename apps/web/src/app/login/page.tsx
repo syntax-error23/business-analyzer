@@ -3,7 +3,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowRight, Coffee } from "lucide-react";
 import { apiFetch } from "@/lib/api";
-import { Brand } from "@/components/AppShell";
+import { Appearance, Brand } from "@/components/AppShell";
 import { Storefront } from "@/components/Storefront";
 
 export default function Login() {
@@ -38,7 +38,10 @@ export default function Login() {
         <Storefront />
       </aside>
       <div>
-        <Brand />
+        <div className="row apart auth-tools">
+          <Brand />
+          <Appearance />
+        </div>
         <h1>{register ? "Set up your café" : "Welcome back"}</h1>
         <p>
           {register

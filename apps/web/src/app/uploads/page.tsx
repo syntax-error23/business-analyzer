@@ -276,7 +276,7 @@ export default function UploadsPage() {
         </div>
         <section className="ledger">
           <h2>Import sales data</h2>
-          <p className="text-sm mt-1 text-[#536259]">
+          <p className="text-sm mt-1 text-muted">
             Choose a billing export or the café workbook. Remove customer and payment details first.
           </p>
           <label
@@ -295,9 +295,9 @@ export default function UploadsPage() {
               handleFilePick(e.dataTransfer.files[0] ?? null);
             }}
           >
-            <FileSpreadsheet size={32} color="#175941" />
+            <FileSpreadsheet size={32} color="var(--green)" />
             <strong>{selectedFile?.name ?? "Drop your spreadsheet here"}</strong>
-            <span className="text-sm text-[#526159]">CSV or XLSX · Preview before importing</span>
+            <span className="text-sm text-muted">CSV or XLSX · Preview before importing</span>
             <span className="button mt-2">{selectedFile ? "Choose another file" : "Browse files"}</span>
             <input
               type="file"
@@ -311,13 +311,13 @@ export default function UploadsPage() {
             />
           </label>
           {busy && (
-            <p className="mt-3 text-xs text-[#4B606B]">
+            <p className="mt-3 text-xs text-muted">
               {preview ? "Importing and checking totals…" : "Checking your spreadsheet…"}
             </p>
           )}
-          {error && <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700">{error}</p>}
+          {error && <p className="mt-3 rounded-lg bg-error px-3 py-2 text-xs text-danger">{error}</p>}
           {message && (
-            <p className="mt-3 flex items-center gap-1.5 rounded-lg bg-[#E6F4F1] px-3 py-2 text-xs font-medium text-[#00685D]">
+            <p className="mt-3 flex items-center gap-1.5 rounded-lg bg-positive px-3 py-2 text-xs font-medium text-accent">
               <CheckCircle2 className="h-4 w-4 shrink-0" />
               {message}
             </p>
@@ -325,12 +325,12 @@ export default function UploadsPage() {
 
           {/* Step 2: Interactive Preview & Confirmation */}
           {preview && (
-            <div className="mt-4 space-y-3 border-t border-[#ccd6cb] py-4 text-xs">
+            <div className="mt-4 space-y-3 border-t border-line py-4 text-xs">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="font-semibold text-[#172C35]">
+                <span className="font-semibold text-ink">
                   Preview: {preview.filename} ({preview.row_count_estimate} rows · {preview.source_type})
                 </span>
-                <span className="text-[#4B606B]">Sheets: {preview.sheets_detected.join(", ")}</span>
+                <span className="text-muted">Sheets: {preview.sheets_detected.join(", ")}</span>
               </div>
 
               {preview.already_uploaded && (
@@ -374,7 +374,7 @@ export default function UploadsPage() {
                 </details>
               )}
               {preview.warnings.length > 0 && (
-                <div className="space-y-1 rounded-lg bg-[#FEF7E6] p-3 text-[#854700]">
+                <div className="space-y-1 rounded-lg bg-caution p-3 text-warning">
                   {preview.warnings.map((w, i) => (
                     <p key={i} className="flex items-start gap-1.5">
                       <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
@@ -386,23 +386,23 @@ export default function UploadsPage() {
 
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="block font-medium text-[#4B606B]">Prices in this export are:</label>
+                  <label className="block font-medium text-muted">Prices in this export are:</label>
                   <select
                     value={taxBasis}
                     onChange={(e) => setTaxBasis(e.target.value)}
-                    className="mt-1 w-full rounded-lg border border-[#DCE5EA] bg-white px-2.5 py-1.5 text-xs"
+                    className="mt-1 w-full rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs"
                   >
                     <option value="exclusive">Tax-exclusive (before GST)</option>
                     <option value="inclusive">Tax-inclusive (back out GST)</option>
                   </select>
                 </div>
                 <div>
-                  <label className="block font-medium text-[#4B606B]">Save column mapping as:</label>
+                  <label className="block font-medium text-muted">Save column mapping as:</label>
                   <input
                     type="text"
                     value={saveMappingName}
                     onChange={(e) => setSaveMappingName(e.target.value)}
-                    className="mt-1 w-full rounded-lg border border-[#DCE5EA] bg-white px-2.5 py-1.5 text-xs"
+                    className="mt-1 w-full rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs"
                   />
                 </div>
               </div>
@@ -415,7 +415,7 @@ export default function UploadsPage() {
                     setSelectedFile(null);
                     setPreview(null);
                   }}
-                  className="rounded-lg border border-[#DCE5EA] bg-white px-3 py-1.5 font-medium text-[#4B606B]"
+                  className="rounded-lg border border-line bg-surface px-3 py-1.5 font-medium text-muted"
                 >
                   Cancel
                 </button>
@@ -423,7 +423,7 @@ export default function UploadsPage() {
                   type="button"
                   disabled={busy || preview.already_uploaded}
                   onClick={handleCommit}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#00685D] px-4 py-1.5 font-semibold text-white hover:bg-[#005249]"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-action px-4 py-1.5 font-semibold text-on-action hover:bg-action-hover"
                 >
                   <Upload className="h-3.5 w-3.5" />
                   Confirm & reconcile upload
@@ -438,13 +438,13 @@ export default function UploadsPage() {
           <section className="ledger">
             <details>
               <summary className="font-semibold text-lg">Daily close totals · Latest 14 days</summary>
-              <p className="mt-0.5 text-xs text-[#4B606B]">
+              <p className="mt-0.5 text-xs text-muted">
                 Verifies uploaded fulfilled item lines match your POS Daily close totals on the same
                 basis.
               </p>
               <div className="mt-3 overflow-x-auto">
                 <table className="stack-table w-full text-left text-xs tabular-nums">
-                  <thead className="border-b border-[#DCE5EA] text-[#4B606B]">
+                  <thead className="border-b border-line text-muted">
                     <tr>
                       <th className="px-2.5 py-2 font-medium">Date</th>
                       <th className="px-2.5 py-2 font-medium">Status</th>
@@ -453,18 +453,18 @@ export default function UploadsPage() {
                       <th className="px-2.5 py-2 text-right font-medium">Difference</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#EAF0F3]">
+                  <tbody className="divide-y divide-line">
                     {reconDays.map((r) => (
                       <tr key={r.business_date}>
-                        <td data-label="Date" className="px-2.5 py-2 font-medium text-[#172C35]">
+                        <td data-label="Date" className="px-2.5 py-2 font-medium text-ink">
                           {formatShortDate(r.business_date)}
                         </td>
                         <td data-label="Status" className="px-2.5 py-2">
                           <span
                             className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium ${
                               r.status === "reconciled"
-                                ? "bg-[#E6F4F1] text-[#00685D]"
-                                : "bg-[#FEF7E6] text-[#854700]"
+                                ? "bg-positive text-accent"
+                                : "bg-caution text-warning"
                             }`}
                           >
                             {r.status === "reconciled" && <ShieldCheck className="h-3 w-3" />}
@@ -492,13 +492,13 @@ export default function UploadsPage() {
         {/* Upload History */}
         {history && history.uploads.length > 0 && (
           <section className="ledger">
-            <h2 className="text-sm font-semibold text-[#172C35]">Upload history</h2>
-            <div className="mt-2 divide-y divide-[#EAF0F3] text-xs">
+            <h2 className="text-sm font-semibold text-ink">Upload history</h2>
+            <div className="mt-2 divide-y divide-line text-xs">
               {history.uploads.map((u) => (
                 <div key={u.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
                   <div>
-                    <p className="font-medium text-[#172C35]">{u.filename}</p>
-                    <p className="text-[#4B606B]">
+                    <p className="font-medium text-ink">{u.filename}</p>
+                    <p className="text-muted">
                       {u.rows_imported} imported · {u.rows_skipped_dupe} duplicates skipped ·{" "}
                       {u.rows_errored} errors
                       {u.date_min && u.date_max
@@ -506,7 +506,7 @@ export default function UploadsPage() {
                         : ""}
                     </p>
                   </div>
-                  <span className="rounded-full bg-[#EAF3FA] px-2.5 py-0.5 font-medium capitalize text-[#172C35]">
+                  <span className="rounded-full bg-info px-2.5 py-0.5 font-medium capitalize text-ink">
                     {u.status}
                   </span>
                 </div>
@@ -518,14 +518,12 @@ export default function UploadsPage() {
         {/* Outlet Assumptions, Privacy & Data Deletion */}
         {settings && (
           <section id="settings" className="ledger">
-            <h2 className="text-sm font-semibold text-[#172C35]">
-              Outlet defaults, privacy & retention
-            </h2>
+            <h2 className="text-sm font-semibold text-ink">Outlet defaults, privacy & retention</h2>
             {settingsError && <p role="alert">{settingsError}</p>}
             <form onSubmit={handleSaveSettings} className="mt-3 space-y-3 text-xs">
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                 <div>
-                  <label className="block font-medium text-[#4B606B]">Swiggy default fee %</label>
+                  <label className="block font-medium text-muted">Swiggy default fee %</label>
                   <input
                     type="number"
                     required
@@ -534,11 +532,11 @@ export default function UploadsPage() {
                     step="0.01"
                     value={swiggyPct}
                     onChange={(e) => setSwiggyPct(e.target.value)}
-                    className="mt-1 w-full rounded-lg border border-[#DCE5EA] px-2.5 py-1.5 tabular-nums"
+                    className="mt-1 w-full rounded-lg border border-line px-2.5 py-1.5 tabular-nums"
                   />
                 </div>
                 <div>
-                  <label className="block font-medium text-[#4B606B]">Zomato default fee %</label>
+                  <label className="block font-medium text-muted">Zomato default fee %</label>
                   <input
                     type="number"
                     required
@@ -547,11 +545,11 @@ export default function UploadsPage() {
                     step="0.01"
                     value={zomatoPct}
                     onChange={(e) => setZomatoPct(e.target.value)}
-                    className="mt-1 w-full rounded-lg border border-[#DCE5EA] px-2.5 py-1.5 tabular-nums"
+                    className="mt-1 w-full rounded-lg border border-line px-2.5 py-1.5 tabular-nums"
                   />
                 </div>
                 <div>
-                  <label className="block font-medium text-[#4B606B]">
+                  <label className="block font-medium text-muted">
                     Monthly fixed costs (₹, optional)
                   </label>
                   <input
@@ -561,13 +559,11 @@ export default function UploadsPage() {
                     placeholder="Optional"
                     value={fixedExp}
                     onChange={(e) => setFixedExp(e.target.value)}
-                    className="mt-1 w-full rounded-lg border border-[#DCE5EA] px-2.5 py-1.5 tabular-nums"
+                    className="mt-1 w-full rounded-lg border border-line px-2.5 py-1.5 tabular-nums"
                   />
                 </div>
                 <div>
-                  <label className="block font-medium text-[#4B606B]">
-                    Auto-delete raw files (days)
-                  </label>
+                  <label className="block font-medium text-muted">Auto-delete raw files (days)</label>
                   <input
                     type="number"
                     required
@@ -575,12 +571,12 @@ export default function UploadsPage() {
                     max="30"
                     value={retentionDays}
                     onChange={(e) => setRetentionDays(e.target.value)}
-                    className="mt-1 w-full rounded-lg border border-[#DCE5EA] px-2.5 py-1.5 tabular-nums"
+                    className="mt-1 w-full rounded-lg border border-line px-2.5 py-1.5 tabular-nums"
                   />
                 </div>
               </div>
 
-              <label className="flex items-start gap-2 py-3 text-xs text-[#4B606B]">
+              <label className="flex items-start gap-2 py-3 text-xs text-muted">
                 <input
                   type="checkbox"
                   checked={aiConsent}
@@ -588,7 +584,7 @@ export default function UploadsPage() {
                   className="mt-0.5"
                 />
                 <span>
-                  <strong className="text-[#172C35]">
+                  <strong className="text-ink">
                     Optional Gemini phrasing consent (OFF by default):
                   </strong>{" "}
                   Allow de-identified, pre-verified brief text to be phrased via Google Gemini API. All
@@ -600,7 +596,7 @@ export default function UploadsPage() {
                 <button
                   type="submit"
                   disabled={saving || busy}
-                  className="rounded-lg bg-[#00685D] px-4 py-2 text-xs font-semibold text-white hover:bg-[#005249]"
+                  className="rounded-lg bg-action px-4 py-2 text-xs font-semibold text-on-action hover:bg-action-hover"
                 >
                   {settingsSaved ? "Settings saved!" : "Save settings"}
                 </button>
@@ -609,7 +605,7 @@ export default function UploadsPage() {
                   type="button"
                   disabled={saving || busy}
                   onClick={handlePurgeAll}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-red-200 px-3 py-2 text-xs font-medium text-red-700 hover:bg-red-50"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-danger px-3 py-2 text-xs font-medium text-danger hover:bg-error"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
                   Delete all business data

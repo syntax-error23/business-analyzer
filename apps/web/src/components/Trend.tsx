@@ -163,7 +163,7 @@ export function Trend({ days }: { days: Day[] }) {
           <svg className="curves" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
             <defs>
               <linearGradient id="wash" x2="0" y2="1">
-                <stop stopColor="#48996e" stopOpacity=".32" />
+                <stop stopColor="var(--wash)" stopOpacity=".32" />
                 <stop offset="1" stopColor="#80b991" stopOpacity=".02" />
               </linearGradient>
             </defs>
@@ -197,7 +197,7 @@ export function Trend({ days }: { days: Day[] }) {
                 transition={transition}
                 vectorEffect="non-scaling-stroke"
                 fill="none"
-                stroke="#137453"
+                stroke="var(--trend)"
                 strokeWidth="3"
               />
             )}

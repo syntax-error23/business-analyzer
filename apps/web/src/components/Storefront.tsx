@@ -1,18 +1,22 @@
 "use client";
-import { useState } from "react";
+import { useTheme } from "next-themes";
+import { useEffect, useState } from "react";
 import { motion, useSpring, useReducedMotion, useTransform } from "motion/react";
 
 export function Storefront() {
-  const [evening, setEvening] = useState(false);
+  const { resolvedTheme } = useTheme();
+  // Leave the initial light state to CSS until the browser theme is available.
+  const [evening, setEvening] = useState<boolean>();
+  useEffect(() => setEvening(resolvedTheme === "dark"), [resolvedTheme]);
   const reduced = useReducedMotion();
   const x = useSpring(0, { stiffness: 95, damping: 19 });
   const y = useSpring(0, { stiffness: 95, damping: 19 });
   const near = useTransform(x, (n) => -n * 0.45);
   const drift = useTransform(x, (n) => n * 1.7);
-  const ink = "#254f40",
-    cream = "#fff9e8",
-    leaf = "#80a080",
-    green = "#34674f",
+  const ink = "var(--scene-ink)",
+    cream = "var(--scene-cream)",
+    leaf = "var(--scene-leaf)",
+    green = "var(--scene-green)",
     sun = "#f6c476",
     wood = "#c17a48";
   return (
@@ -81,9 +85,9 @@ export function Storefront() {
             <stop offset="1" stopColor="#ffdc8c" />
           </linearGradient>
           <linearGradient id="dusk" x2="0" y2="1">
-            <stop stopColor="#265060" />
-            <stop offset=".58" stopColor="#8d8998" />
-            <stop offset="1" stopColor="#f8c482" />
+            <stop stopColor="var(--scene-sky)" />
+            <stop offset=".58" stopColor="var(--scene-dusk)" />
+            <stop offset="1" stopColor="var(--scene-horizon)" />
           </linearGradient>
           <radialGradient id="halo">
             <stop stopColor="#ffe097" />
@@ -136,13 +140,13 @@ export function Storefront() {
           />
         </motion.g>
         <motion.g style={{ x }} stroke="none">
-          <path fill="#d9ddbb" d="M12 212q9-79 73-79t146-32q97-40 160 6t108 98Z" />
+          <path fill="var(--scene-ridge)" d="M12 212q9-79 73-79t146-32q97-40 160 6t108 98Z" />
           <path
-            fill="#bbd0ab"
+            fill="var(--scene-hill)"
             d="M19 212q44-52 98-52t96-20q70-49 132-24t74 18q26-27 60 12t31 51v22H17Z"
           />
         </motion.g>
-        <ellipse cx="267" cy="219" rx="227" ry="7" fill="#aac5a8" stroke="none" />
+        <ellipse cx="267" cy="219" rx="227" ry="7" fill="var(--scene-ground)" stroke="none" />
         <path d="M22 219h467M93 227h93m-124-3h17m211 5h97m18-3h31M178 214h179" />
         <g className="tree">
           <path d="m380 219 14-142 14 2-13 140Z" fill="#bb885c" />

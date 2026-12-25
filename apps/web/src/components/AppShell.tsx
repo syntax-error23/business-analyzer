@@ -1,10 +1,15 @@
 "use client";
 
+import { useTheme } from "next-themes";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { motion, AnimatePresence, MotionConfig, useReducedMotion } from "motion/react";
 import { useState, useEffect, useRef, createContext, useContext } from "react";
 import {
+  Sun,
+  Moon,
+  Monitor,
+  Check,
   ChartNoAxesCombined,
   ChevronDown,
   CloudUpload,
@@ -95,6 +100,50 @@ export function Popover({
           </motion.div>
         )}
       </AnimatePresence>
+    </div>
+  );
+}
+
+const appearances = [
+  { value: "light", label: "Light", icon: Sun },
+  { value: "dark", label: "Dark", icon: Moon },
+  { value: "system", label: "System", icon: Monitor },
+];
+
+export function Appearance() {
+  const { theme, setTheme } = useTheme();
+  return (
+    <div className="appearance">
+      <Popover
+        label="Appearance"
+        trigger={
+          <span className="theme-icon" title="Change theme">
+            <Sun size={20} />
+            <Moon size={20} />
+          </span>
+        }
+      >
+        <div role="group" aria-label="Color theme">
+          {appearances.map(({ value, label, icon: Icon }) => (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={theme === value}
+              onClick={(e) => {
+                e.currentTarget
+                  .closest(".popover")
+                  ?.querySelector<HTMLButtonElement>(".pop-trigger")
+                  ?.focus();
+                setTheme(value);
+              }}
+            >
+              <Icon size={17} />
+              {label}
+              {theme === value && <Check size={16} className="ml-auto" />}
+            </button>
+          ))}
+        </div>
+      </Popover>
     </div>
   );
 }
@@ -220,42 +269,43 @@ export function Frame({ children }: { children: React.ReactNode }) {
                   </Link>
                 ))}
               </nav>
-              {name ? (
-                <Popover
-                  label="Café account"
-                  trigger={
-                    <span className="account">
-                      <span className="avatar">
-                        {name
-                          .split(/\s+/)
-                          .filter((w) => /\p{L}/u.test(w))
-                          .slice(0, 2)
-                          .map((w) => w[0])
-                          .join("")
-                          .toUpperCase()}
+              <div className="row account-tools">
+                <Appearance />
+                {name && (
+                  <Popover
+                    label="Café account"
+                    trigger={
+                      <span className="account">
+                        <span className="avatar">
+                          {name
+                            .split(/\s+/)
+                            .filter((w) => /\p{L}/u.test(w))
+                            .slice(0, 2)
+                            .map((w) => w[0])
+                            .join("")
+                            .toUpperCase()}
+                        </span>
+                        <span>
+                          {name}
+                          {place && <small>{place}</small>}
+                        </span>
+                        <ChevronDown size={16} />
                       </span>
-                      <span>
-                        {name}
-                        {place && <small>{place}</small>}
-                      </span>
-                      <ChevronDown size={16} />
-                    </span>
-                  }
-                >
-                  <strong>
-                    <Store size={16} />
-                    {outletName}
-                  </strong>
-                  <p>{userEmail}</p>
-                  <Link href="/uploads#settings">Café settings</Link>
-                  <button onClick={signOut}>
-                    <LogOut size={16} />
-                    Sign out
-                  </button>
-                </Popover>
-              ) : (
-                <span />
-              )}
+                    }
+                  >
+                    <strong>
+                      <Store size={16} />
+                      {outletName}
+                    </strong>
+                    <p>{userEmail}</p>
+                    <Link href="/uploads#settings">Café settings</Link>
+                    <button onClick={signOut}>
+                      <LogOut size={16} />
+                      Sign out
+                    </button>
+                  </Popover>
+                )}
+              </div>
             </div>
           </header>
         )}

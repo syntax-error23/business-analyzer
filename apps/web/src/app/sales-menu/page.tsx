@@ -220,11 +220,11 @@ export default function SalesMenuPage() {
     .sort((a, b) => (b[sort] ?? -Infinity) - (a[sort] ?? -Infinity));
 
   const badgeColors: Record<string, string> = {
-    star: "bg-[#E6F4F1] text-[#00685D]",
-    plowhorse: "bg-[#FEF7E6] text-[#854700]",
-    puzzle: "bg-[#EAF3FA] text-[#172C35]",
-    dog: "bg-[#F3F4F6] text-[#4B606B]",
-    uncosted: "bg-[#FEF7E6] text-[#854700]",
+    star: "bg-positive text-accent",
+    plowhorse: "bg-caution text-warning",
+    puzzle: "bg-info text-ink",
+    dog: "bg-hover text-muted",
+    uncosted: "bg-caution text-warning",
   };
 
   return (
@@ -233,8 +233,8 @@ export default function SalesMenuPage() {
         {/* Header & channel filter */}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h1 className="text-lg font-semibold text-[#172C35]">Sales & menu</h1>
-            <p className="text-xs text-[#4B606B]">
+            <h1 className="text-lg font-semibold text-ink">Sales & menu</h1>
+            <p className="text-xs text-muted">
               {data.period
                 ? `Menu and channels · ${formatShortDate(data.period.menu_window_start)}–${formatShortDate(data.period.end)} · Tax basis: ${data.outlet.tax_basis}`
                 : "Upload sales data to populate analytics"}
@@ -293,7 +293,7 @@ export default function SalesMenuPage() {
                 ) : (
                   <>
                     <table className="money w-full text-sm mt-3">
-                      <tbody className="divide-y divide-[#e8ede7]">
+                      <tbody className="divide-y divide-line">
                         {(
                           [
                             ["Gross sales", wf.gross_revenue_inr],
@@ -323,7 +323,7 @@ export default function SalesMenuPage() {
                       </tbody>
                     </table>
                     {wf.estimated_operating_profit_inr == null && (
-                      <p className="text-xs mt-3 text-[#526159]">
+                      <p className="text-xs mt-3 text-muted">
                         Operating estimates require all channels, full weekly cost coverage, fixed
                         expenses and no unresolved refunds.
                       </p>
@@ -335,8 +335,8 @@ export default function SalesMenuPage() {
             {/* Channel Economics Breakdown */}
             {data.channels.length > 0 && (
               <section className="ledger">
-                <h2 className="text-sm font-semibold text-[#172C35]">Channel performance · 30 days</h2>
-                <p className="mt-0.5 text-xs text-[#4B606B]">
+                <h2 className="text-sm font-semibold text-ink">Channel performance · 30 days</h2>
+                <p className="mt-0.5 text-xs text-muted">
                   Sales before and after fees, alongside contribution from costed items.
                 </p>
 
@@ -350,13 +350,22 @@ export default function SalesMenuPage() {
                         "Covered contribution": c.covered_contribution_inr,
                       }))}
                     >
-                      <XAxis dataKey="name" tick={{ fontSize: 11, fill: "#4B606B" }} />
+                      <XAxis dataKey="name" tick={{ fontSize: 11, fill: "var(--muted)" }} />
                       <YAxis
                         tickFormatter={(v) => `₹${+(v / 1000).toFixed(1)}k`}
-                        tick={{ fontSize: 11, fill: "#4B606B" }}
+                        tick={{ fontSize: 11, fill: "var(--muted)" }}
                         width={46}
                       />
-                      <Tooltip formatter={(val: number) => formatINR(val)} />
+                      <Tooltip
+                        formatter={(val: number) => formatINR(val)}
+                        cursor={{ fill: "var(--hover)" }}
+                        contentStyle={{
+                          background: "var(--surface)",
+                          borderColor: "var(--line)",
+                          color: "var(--ink)",
+                        }}
+                        itemStyle={{ color: "var(--ink)" }}
+                      />
                       <Legend wrapperStyle={{ fontSize: "11px" }} />
                       <Bar
                         isAnimationActive={false}
@@ -373,7 +382,7 @@ export default function SalesMenuPage() {
                       <Bar
                         isAnimationActive={false}
                         dataKey="Covered contribution"
-                        fill="#24644f"
+                        fill="var(--chart-green)"
                         radius={[3, 3, 0, 0]}
                       />
                     </BarChart>
@@ -382,7 +391,7 @@ export default function SalesMenuPage() {
 
                 <div className="mt-4 overflow-x-auto channel-table">
                   <table className="stack-table w-full text-left text-xs">
-                    <thead className="border-b border-[#DCE5EA] text-[#4B606B]">
+                    <thead className="border-b border-line text-muted">
                       <tr>
                         <th className="px-2.5 py-2 font-medium">Channel</th>
                         <th className="px-2.5 py-2 text-right font-medium">Bills</th>
@@ -393,22 +402,22 @@ export default function SalesMenuPage() {
                         <th className="px-2.5 py-2 text-right font-medium">Margin %</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-[#EAF0F3] tabular-nums">
+                    <tbody className="divide-y divide-line tabular-nums">
                       {data.channels.map((c) => (
                         <tr key={c.channel}>
-                          <td data-label="Channel" className="px-2.5 py-2 font-medium text-[#172C35]">
+                          <td data-label="Channel" className="px-2.5 py-2 font-medium text-ink">
                             {channelLabel(c.channel)}
                           </td>
-                          <td data-label="Bills" className="px-2.5 py-2 text-right text-[#4B606B]">
+                          <td data-label="Bills" className="px-2.5 py-2 text-right text-muted">
                             {c.fulfilled_bills ?? "—"}
                           </td>
-                          <td data-label="Discount" className="px-2.5 py-2 text-right text-[#854700]">
+                          <td data-label="Discount" className="px-2.5 py-2 text-right text-warning">
                             {c.discount_rate_pct}%
                           </td>
                           <td data-label="Net sales" className="px-2.5 py-2 text-right">
                             {formatINR(c.net_sales_inr)}
                           </td>
-                          <td data-label="Fees" className="px-2.5 py-2 text-right text-[#4B606B]">
+                          <td data-label="Fees" className="px-2.5 py-2 text-right text-muted">
                             {formatINR(c.commission_inr)}
                             {c.commission_is_estimated ? "*" : ""}
                           </td>
@@ -417,7 +426,7 @@ export default function SalesMenuPage() {
                           </td>
                           <td
                             data-label="Margin"
-                            className="px-2.5 py-2 text-right font-semibold text-[#00685D]"
+                            className="px-2.5 py-2 text-right font-semibold text-accent"
                           >
                             {c.contribution_margin_pct !== null ? `${c.contribution_margin_pct}%` : "—"}
                           </td>
@@ -425,7 +434,7 @@ export default function SalesMenuPage() {
                       ))}
                     </tbody>
                   </table>
-                  <p className="mt-1.5 text-[11px] text-[#4B606B]">
+                  <p className="mt-1.5 text-[11px] text-muted">
                     * Estimated using outlet default commission % where per-order settlement fees were
                     not included.
                   </p>
@@ -437,8 +446,8 @@ export default function SalesMenuPage() {
           <section className="ledger">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h2 className="text-sm font-semibold text-[#172C35]">Menu performance · 30 days</h2>
-                <p className="text-xs text-[#4B606B]">
+                <h2 className="text-sm font-semibold text-ink">Menu performance · 30 days</h2>
+                <p className="text-xs text-muted">
                   Compared within each category ({data.completeness.costed_items_count}/
                   {data.completeness.total_active_items_count} items costed ·{" "}
                   {data.completeness.cost_coverage_pct}% of net sales). Use the cost column to update an
@@ -493,7 +502,7 @@ export default function SalesMenuPage() {
             {!filteredMenu.length && <p className="empty">No items match the current filters.</p>}
             <div className="mt-3 overflow-x-auto menu-table">
               <table className="stack-table w-full text-left text-xs">
-                <thead className="border-b border-[#DCE5EA] text-[#4B606B]">
+                <thead className="border-b border-line text-muted">
                   <tr>
                     <th className="px-2.5 py-2 font-medium">Item</th>
                     <th className="px-2.5 py-2 font-medium">Role</th>
@@ -504,22 +513,22 @@ export default function SalesMenuPage() {
                     <th className="px-2.5 py-2 text-right font-medium">Cost</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#EAF0F3] tabular-nums">
+                <tbody className="divide-y divide-line tabular-nums">
                   {filteredMenu.map((item) => (
-                    <tr key={item.menu_item_id} className="hover:bg-[#F7F9FA]">
+                    <tr key={item.menu_item_id} className="hover:bg-hover">
                       <td data-label="Item" className="px-2.5 py-2.5">
-                        <p className="font-medium text-[#172C35]">{item.item_name}</p>
-                        <p className="text-[11px] text-[#4B606B]">
+                        <p className="font-medium text-ink">{item.item_name}</p>
+                        <p className="text-[11px] text-muted">
                           {item.category} · {item.size_variant}
                           {!item.cost_sensitivity_stable && item.is_costed && (
-                            <span className="ml-1.5 text-[#854700]">(sensitive to cost estimate)</span>
+                            <span className="ml-1.5 text-warning">(sensitive to cost estimate)</span>
                           )}
                         </p>
                       </td>
                       <td data-label="Role" className="px-2.5 py-2.5">
                         <span
                           className={`inline-block rounded-full px-2 py-0.5 text-[11px] font-medium ${
-                            badgeColors[item.quadrant] || "bg-gray-100"
+                            badgeColors[item.quadrant] || "bg-hover"
                           }`}
                         >
                           {item.owner_label}
@@ -536,7 +545,7 @@ export default function SalesMenuPage() {
                       </td>
                       <td
                         data-label="Contribution"
-                        className="px-2.5 py-2.5 text-right font-semibold text-[#00685D]"
+                        className="px-2.5 py-2.5 text-right font-semibold text-accent"
                       >
                         {item.total_cm_inr !== null ? formatINR(item.total_cm_inr) : "—"}
                       </td>
@@ -544,7 +553,7 @@ export default function SalesMenuPage() {
                         <button
                           type="button"
                           onClick={() => setEditingItem(item)}
-                          className="inline-flex items-center gap-1 rounded border border-[#DCE5EA] bg-white px-2 py-1 text-[11px] font-medium text-[#00685D] hover:bg-[#EAF3FA]"
+                          className="inline-flex items-center gap-1 rounded border border-line bg-surface px-2 py-1 text-[11px] font-medium text-accent hover:bg-info"
                         >
                           <Edit3 className="h-3 w-3" />
                           {item.is_costed ? "Edit" : "Add cost"}
@@ -560,8 +569,8 @@ export default function SalesMenuPage() {
           {/* Open-Hour Demand Pattern */}
           {data.hourly_demand.length > 0 && (
             <section className="ledger">
-              <h2 className="text-sm font-semibold text-[#172C35]">Hourly demand</h2>
-              <p className="mt-0.5 text-xs text-[#4B606B]">
+              <h2 className="text-sm font-semibold text-ink">Hourly demand</h2>
+              <p className="mt-0.5 text-xs text-muted">
                 Average orders by hour on days with recorded sales.
               </p>
               <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-3">
@@ -573,12 +582,12 @@ export default function SalesMenuPage() {
                   );
                   return (
                     <div key={grp} className="py-3">
-                      <p className="mb-2 text-xs font-semibold text-[#172C35]">{grp}</p>
+                      <p className="mb-2 text-xs font-semibold text-ink">{grp}</p>
                       <div className="space-y-1.5 text-xs">
                         {rows.map((r) => (
                           <div key={`${grp}-${r.hour}`} className="flex items-center gap-2 tabular-nums">
-                            <span className="w-11 text-[#4B606B]">{r.hour_label}</span>
-                            <div className="h-3 flex-1 overflow-hidden rounded bg-[#EAF3FA]">
+                            <span className="w-11 text-muted">{r.hour_label}</span>
+                            <div className="h-3 flex-1 overflow-hidden rounded bg-info">
                               <div
                                 className="h-full demand-bar"
                                 style={{
@@ -586,7 +595,7 @@ export default function SalesMenuPage() {
                                 }}
                               />
                             </div>
-                            <span className="w-14 text-right font-medium text-[#172C35]">
+                            <span className="w-14 text-right font-medium text-ink">
                               {r.avg_orders_per_open_hour}/hr
                             </span>
                           </div>
@@ -603,8 +612,8 @@ export default function SalesMenuPage() {
         <section className="ledger">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h2 className="text-sm font-semibold text-[#172C35]">Café feedback · All channels</h2>
-              <p className="text-xs text-[#4B606B]">
+              <h2 className="text-sm font-semibold text-ink">Café feedback · All channels</h2>
+              <p className="text-xs text-muted">
                 {data.feedback_summary.recent_responses} de-identified responses in last 60 days
                 {data.feedback_summary.avg_rating_recent
                   ? ` · Avg rating ${data.feedback_summary.avg_rating_recent}/5`
@@ -615,7 +624,7 @@ export default function SalesMenuPage() {
             <button
               type="button"
               onClick={() => setShowFbForm((v) => !v)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[#DCE5EA] px-3 py-1.5 text-xs font-medium text-[#00685D] hover:bg-[#F7F9FA]"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-line px-3 py-1.5 text-xs font-medium text-accent hover:bg-hover"
             >
               <MessageSquarePlus className="h-3.5 w-3.5" />
               Add feedback note
@@ -631,13 +640,13 @@ export default function SalesMenuPage() {
                 value={fbText}
                 onChange={(e) => setFbText(e.target.value)}
                 placeholder="Paste de-identified customer comment (phone numbers & emails are automatically scrubbed)"
-                className="w-full rounded-lg border border-[#DCE5EA] bg-white p-2 text-xs"
+                className="w-full rounded-lg border border-line bg-surface p-2 text-xs"
               />
               <div className="flex items-center justify-between">
                 <select
                   value={fbRating}
                   onChange={(e) => setFbRating(e.target.value)}
-                  className="rounded border border-[#DCE5EA] bg-white px-2 py-1 text-xs"
+                  className="rounded border border-line bg-surface px-2 py-1 text-xs"
                 >
                   {[5, 4, 3, 2, 1].map((r) => (
                     <option key={r} value={r}>
@@ -648,7 +657,7 @@ export default function SalesMenuPage() {
                 <button
                   type="submit"
                   disabled={fbSaving}
-                  className="rounded-lg bg-[#00685D] px-3 py-1.5 font-semibold text-white"
+                  className="rounded-lg bg-action px-3 py-1.5 font-semibold text-on-action"
                 >
                   {fbSaving ? "Saving..." : "Save & tag"}
                 </button>
@@ -661,21 +670,21 @@ export default function SalesMenuPage() {
               {data.feedback_summary.aspect_summary.slice(0, 4).map((asp) => (
                 <div key={asp.aspect} className="py-3 text-xs">
                   <div className="flex items-center justify-between">
-                    <span className="font-semibold capitalize text-[#172C35]">
+                    <span className="font-semibold capitalize text-ink">
                       {asp.aspect.replace(/_/g, " ")}
                     </span>
-                    <span className="tabular-nums text-[#4B606B]">
+                    <span className="tabular-nums text-muted">
                       +{asp.positive_count} / -{asp.negative_count}
                     </span>
                   </div>
                   {asp.negative_quotes[0] && (
-                    <p className="mt-1.5 flex items-start gap-1 text-[#854700]">
+                    <p className="mt-1.5 flex items-start gap-1 text-warning">
                       <ShieldAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                       <span>&ldquo;{asp.negative_quotes[0].quote}&rdquo;</span>
                     </p>
                   )}
                   {!asp.negative_quotes[0] && asp.positive_quotes[0] && (
-                    <p className="mt-1.5 text-[#00685D]">&ldquo;{asp.positive_quotes[0].quote}&rdquo;</p>
+                    <p className="mt-1.5 text-accent">&ldquo;{asp.positive_quotes[0].quote}&rdquo;</p>
                   )}
                 </div>
               ))}

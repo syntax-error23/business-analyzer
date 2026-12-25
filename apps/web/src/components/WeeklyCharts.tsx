@@ -112,7 +112,7 @@ export function Highlights({ snap }: { snap: Snapshot }) {
   );
 }
 
-const palette = ["#24644f", "#edb459", "#e48665", "#8cbcb1", "#a494ca", "#597f98"];
+const palette = ["var(--chart-green)", "#edb459", "#e48665", "#8cbcb1", "#a494ca", "#597f98"];
 export function Mix({ channels }: { channels: Channel[] }) {
   const donut = useRef<HTMLDivElement>(null);
   const visible = useInView(donut, { once: true, amount: 0.15 });
